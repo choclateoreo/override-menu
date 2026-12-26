@@ -89,8 +89,8 @@ void hudBar(const char *label, float full, Tint c) {
     const float y = 0.2f + 0.034f * hudRow++, w = 0.16f * squash(), x = 0.985f - w / 2;
     full = std::clamp(full, 0.0f, 1.0f);
     drawText(label, 0.985f - w - 0.012f * squash(), y, 0.36f, 4, 240, 240, 245, 255, 2);
-    g::DRAW_RECT(x, y + 0.017f, w, 0.012f, DARK.r, DARK.g, DARK.b, 200, false);
-    g::DRAW_RECT(0.985f - w + w * full / 2, y + 0.017f, w * full, 0.012f, c.r, c.g, c.b, 255, false);
+    smooth(x, y + 0.017f, 0.16f, 0.012f, 0.006f, DARK, 200);
+    if (full > 0) smooth(0.985f - w + w * full / 2, y + 0.017f, 0.16f * full, 0.012f, 0.006f, c);
 }
 void bigText(const std::string &title, const std::string &small, int ms) { bigTitle = title; bigSmall = small; bigUntil = nowMs() + ms; }
 

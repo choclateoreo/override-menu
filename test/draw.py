@@ -1,7 +1,7 @@
 """Turns the fake game's draw list into pictures. Fonts are stand-ins; the game uses its own."""
 import sys, pathlib
 from PIL import Image, ImageDraw, ImageFont
-W, H = 1920, 1080
+W, H = (3840, 2160) if len(sys.argv) > 2 else (1920, 1080)      # any second word draws it the size of a 4K screen
 for f in pathlib.Path(sys.argv[1]).glob('*.txt'):
     im = Image.new('RGB', (W, H), (150, 128, 104) if f.stem.startswith('six_') else (96, 122, 138)); 
     for line in f.read_text('utf-8').splitlines():

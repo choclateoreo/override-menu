@@ -32,17 +32,10 @@ static int alpha(float a, int most = 255) { return static_cast<int>(a * most); }
 static void box(float x, float y, float w, float h, Tint c, int a) { g::DRAW_RECT(x, y, w, h, c.r, c.g, c.b, a, false); }
 // Rounded ends from thin slices that never overlap, so see-through ones stay even. x is the left edge.
 static void pill(float x, float y, float w, float h, float round, Tint c, int a) {
-    const float e = std::min(w / 2, round * squash()), r = std::min(round, h / 2);
-    const int steps = round > 0.008f ? 5 : 2;
-    box(x + w / 2, y, w - 2 * e, h, c, a);
-    for (int i = 0; i < steps; ++i) {
-        const float in = (i + 0.5f) / steps, tall = h - 2 * r * (1 - std::sqrt(1 - (1 - in) * (1 - in)));
-        for (const float at : {x + e * in, x + w - e * in}) box(at, y, e / steps, tall, c, a);
-    }
+    smooth(x + w / 2, y, w / squash(), h, round, c, a);
 }
 static void soft(float x, float y, float w, float h, float round, float a) {      // the soft dark edge that keeps things readable on bright ground
-    pill(x - 0.004f * squash(), y, w + 0.008f * squash(), h + 0.008f, round + 0.003f, DARK, alpha(a, 70));
-    pill(x - 0.002f * squash(), y, w + 0.004f * squash(), h + 0.004f, round + 0.001f, DARK, alpha(a, 150));
+    pill(x - 0.0025f * squash(), y, w + 0.005f * squash(), h + 0.005f, round + 0.0025f, DARK, alpha(a, 150));
 }
 static void text(const std::string &t, float x, float y, float size, Tint c, float a, int align = 0) {
     g::SET_TEXT_DROPSHADOW(2, 0, 0, 0, alpha(a));

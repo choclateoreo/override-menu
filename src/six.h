@@ -7,6 +7,9 @@ struct Press { bool down = false; bool hit(bool now) { const bool first = now &&
 bool onPad();
 bool held(int control);
 void block(std::initializer_list<int> controls);
+// Round things, from the only shape the game gives us that surely works. All sizes are screen heights; a circle is w = h = 2 * r.
+void smooth(float x, float y, float w, float h, float r, Tint c, int a = 255);
+void taper(float x, float y, float w, float h, float to, Tint c, int a = 255);     // straight sides, w wide at the top and `to` at the bottom
 float squash();                                // one height, as a width
 bool play(int ped, const char *dict, const char *name, int flag, int ms = -1);
 void click(const char *name);

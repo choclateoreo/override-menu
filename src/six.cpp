@@ -22,9 +22,36 @@ float squash() {
     return v;
 }
 
-// The game only gives us rectangles, so a star is a stack of them.
+static void slab(float x, float y, float w, float h, Tint c, int a) { g::DRAW_RECT(x, y, w * squash(), h, c.r, c.g, c.b, a, false); }
+// Steps of a few pixels on a 4K screen, so a full phone stays near 400 pieces a frame. Solid shapes also get a half see-through piece in every step, which the eye reads as a smooth edge.
+void smooth(float x, float y, float w, float h, float r, Tint c, int a) {
+    r = std::min({r, w / 2, h / 2});
+    const int n = r <= 0 ? 0 : std::clamp(static_cast<int>(std::ceil(r * 330)), 1, 9);
+    const auto in = [&](float i) { return r * (1 - std::cos(i / n * 1.5707963f)); };                       // from the side, at this part of the curve
+    const auto down = [&](float i) { return r * (1 - std::sin(i / n * 1.5707963f)); };                     // and from the top
+    if (a >= 255) {
+        for (int i = 0; i < n; ++i) slab(x, y, w - 2 * in(static_cast<float>(i)), h - 2 * down(i + 1.0f), c, 120);
+        for (int i = 0; i <= n; ++i) slab(x, y, w - 2 * (n ? in(static_cast<float>(i)) : 0), h - 2 * (n ? down(static_cast<float>(i)) : 0), c, a);
+        return;
+    }
+    slab(x, y, w - 2 * r, h, c, a);            // see-through: slices side by side, so none is painted twice
+    for (int i = 0; i < n; ++i) {
+        const float from = in(static_cast<float>(i)), wide = in(i + 1.0f) - from, tall = h - 2 * down(i + 0.5f);
+        for (const float side : {-1.0f, 1.0f}) slab(x + side * (w / 2 - from - wide / 2) * squash(), y, wide, tall, c, a);
+    }
+}
+void taper(float x, float y, float w, float h, float to, Tint c, int a) {
+    const int n = std::clamp(static_cast<int>(std::ceil(h * 330)), 3, 9);
+    for (int i = 0; i < n; ++i) {
+        const float top = w + (to - w) * i / n, low = w + (to - w) * (i + 1) / n, at = y - h / 2 + h * (i + 0.5f) / n;
+        if (a >= 255) slab(x, at, std::max(top, low), h / n, c, 120);
+        slab(x, at, a >= 255 ? std::min(top, low) : (top + low) / 2, h / n, c, a);
+    }
+}
+
+// A star is a stack of rows.
 static void star(float x, float y, float r, Tint c, int a) {
-    static constexpr int ROWS = 11;
+    static constexpr int ROWS = 15;
     static const auto SPANS = [] {              // where each row of a five-pointed star starts and ends, worked out once
         std::array<std::vector<std::pair<float, float>>, ROWS> rows;
         float px[10], py[10];
@@ -40,7 +67,11 @@ static void star(float x, float y, float r, Tint c, int a) {
     }();
     const float h = 1.81f / ROWS * r, wide = squash();
     for (int row = 0; row < ROWS; ++row)
-        for (const auto &[from, to] : SPANS[row]) g::DRAW_RECT(x + (from + to) / 2 * r * wide, y - r + (row + 0.5f) * h, (to - from) * r * wide, h, c.r, c.g, c.b, a, false);
+        for (const auto &[from, to] : SPANS[row]) {
+            const float at = x + (from + to) / 2 * r * wide, y_ = y - r + (row + 0.5f) * h;
+            if (a >= 255) slab(at, y_, (to - from) * r + h * 0.9f, h, c, 110);      // the soft edge
+            slab(at, y_, (to - from) * r, h, c, a);
+        }
 }
 
 // ---- Guns: what's on you, and what's in the trunk. Nothing is ever taken away, it just isn't on the wheel.
@@ -297,8 +328,9 @@ static float mid(float u) { return 0.5f + (u - 0.5f) * acrossK; }
 static float fromLeft(float u) { return u * acrossK; }
 static float fromRight(float u) { return 1 - (1 - u) * acrossK; }
 static void rect(float x, float y, float w, float h, Tint c, int a) { g::DRAW_RECT(x, y, w * acrossK, h, c.r, c.g, c.b, a, false); }
+static void soft(float x, float y, float w, float h, float r, Tint c, int a) { smooth(x, y, w * 1.7778f, h, r, c, a); }      // the same with round corners
 static void label(const std::string &t, float x, float y, float size, int shade, int align = 1) { drawText(t, x, y - size * 0.0385f, size, 4, shade, shade, shade, 255, align); }     // y is its middle
-static void drawArt(const Art &bits, float x, float y, float h, int a) { for (const Bit &b : bits) g::DRAW_RECT(x + b.x * h * squash(), y + b.y * h, b.w * h * squash(), b.h * h, b.c.r, b.c.g, b.c.b, a, false); }
+static void drawArt(const Art &bits, float x, float y, float h, int a) { for (const Bit &b : bits) smooth(x + b.x * h * squash(), y + b.y * h, b.w * h, b.h * h, b.r * h, b.c, a); }
 static bool picture(const std::string &icon, float x, float y, float h) {               // false until the game has loaded them
     if (!g::HAS_STREAMED_TEXTURE_DICT_LOADED(ICONS)) { g::REQUEST_STREAMED_TEXTURE_DICT(ICONS, false); return false; }
     g::DRAW_SPRITE(ICONS, icon.c_str(), x, y, 2 * h * squash(), h, 0, 255, 255, 255, 255, false, 0);      // twice as wide as tall
@@ -317,7 +349,7 @@ static void tabs(int count) {
     float all = 0.003f * (count - 1);
     for (int t = 0; t < count; ++t) all += WIDE[t];
     float x = 0.5f - all / 2;
-    rect(mid(0.5f), 0.064f, 0.015f, 0.022f, WHITE, 255); label(onPad() ? "RB" : "E", mid(0.5f), 0.064f, 0.3f, 30);
+    soft(mid(0.5f), 0.064f, 0.015f, 0.022f, 0.005f, WHITE, 255); label(onPad() ? "RB" : "E", mid(0.5f), 0.064f, 0.3f, 30);
     for (int t = 0; t < count; ++t) {
         const bool on = t == wheel.tab;
         for (int i = 0; i < 4; ++i) {          // edges between tabs lean like a slash
@@ -337,18 +369,18 @@ static void corners() {                        // health top left, money top rig
     const float breath = std::clamp(seconds / fullBreath, 0.0f, 1.0f), armor = std::clamp(g::GET_PED_ARMOUR(me()) / 100.0f, 0.0f, 1.0f);
     const struct { float y, part, length; Tint c; } BARS[] = {{0.040f, health, 0.111f, {244, 170, 198}}, {0.072f, breath, 0.081f, {113, 232, 212}}, {0.103f, armor, 0.069f, {159, 135, 255}}};
     for (const auto &b : BARS) {
-        rect(fromLeft(0.021f), b.y, 0.0125f, 0.022f, {24, 22, 30}, 220); rect(fromLeft(0.021f), b.y, 0.005f, 0.009f, b.c, 255);
-        rect(fromLeft(0.031f + b.length / 2), b.y, b.length, 0.012f, {20, 20, 26}, 130);
-        rect(fromLeft(0.031f + b.length * b.part / 2), b.y, b.length * b.part, 0.012f, b.c, 255);
+        soft(fromLeft(0.021f), b.y, 0.0125f, 0.022f, 0.006f, {24, 22, 30}, 220); soft(fromLeft(0.021f), b.y, 0.0055f, 0.0098f, 0.0049f, b.c, 255);
+        soft(fromLeft(0.031f + b.length / 2), b.y, b.length, 0.012f, 0.006f, {20, 20, 26}, 130);
+        if (b.part > 0) soft(fromLeft(0.031f + b.length * b.part / 2), b.y, b.length * b.part, 0.012f, 0.006f, b.c, 255);
     }
     const float y = g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID()) ? 0.112f : 0.043f;
-    rect(fromRight(0.977f), y, 0.009f, 0.013f, {92, 200, 104}, 255); label(money(cashNow()), fromRight(0.966f), y, 0.52f, 255, 2);
+    soft(fromRight(0.977f), y, 0.011f, 0.013f, 0.003f, {92, 200, 104}, 255); soft(fromRight(0.977f), y, 0.0034f, 0.006f, 0.003f, {24, 22, 30}, 255); label(money(cashNow()), fromRight(0.966f), y, 0.52f, 255, 2);
     for (int i : {0, 1}) {
         const float x = fromLeft(i ? 0.1115f : 0.0465f);
         rect(x, 0.858f, 0.055f, 0.068f, {34, 34, 34}, 190); rect(x, 0.907f, 0.055f, 0.030f, {38, 32, 46}, 230);
         drawArt(art::ITEMS[i], x, 0.857f, 0.052f, left_[i] ? 255 : 90);
-        label(std::to_string(left_[i]), x - 0.007f * acrossK, 0.907f, 0.38f, 255); rect(x + 0.007f * acrossK, 0.907f, 0.006f, 0.0105f, i ? Tint{255, 196, 60} : Tint{244, 150, 190}, 255);
-        rect(x, 0.957f, 0.017f, 0.030f, WHITE, 255); label(onPad() ? (i ? "Y" : "X") : (i ? "2" : "1"), x, 0.957f, 0.36f, 30);
+        label(std::to_string(left_[i]), x - 0.007f * acrossK, 0.907f, 0.38f, 255); soft(x + 0.007f * acrossK, 0.907f, 0.006f, 0.0105f, 0.00525f, i ? Tint{255, 196, 60} : Tint{244, 150, 190}, 255);
+        soft(x, 0.957f, 0.017f, 0.030f, 0.006f, WHITE, 255); label(onPad() ? (i ? "Y" : "X") : (i ? "2" : "1"), x, 0.957f, 0.36f, 30);
     }
 }
 static void wheelDraw() {
@@ -625,8 +657,8 @@ static float slide;                            // how far right a row still is w
 void optionRow(float y, const char *key, const char *label) {
     static constexpr float H = 0.036f;
     const float wide = squash(), right = 0.985f + slide;
-    g::DRAW_RECT(right - 0.14f * wide, y + H / 2, 0.28f * wide, H - 0.004f, DARK.r, DARK.g, DARK.b, 190, false);
-    g::DRAW_RECT(right - 0.018f * wide, y + H / 2, 0.036f * wide, H - 0.004f, PINK.r, PINK.g, PINK.b, 235, false);
+    smooth(right - 0.14f * wide, y + H / 2, 0.28f, H - 0.004f, 0.007f, DARK, 190);
+    smooth(right - 0.018f * wide, y + H / 2, 0.029f, H - 0.011f, 0.006f, PINK);
     drawText(key, right - 0.018f * wide, y + 0.004f, 0.36f, 4, 255, 255, 255, 255, 1);
     drawText(label, right - 0.046f * wide, y + 0.004f, 0.36f, 4, 240, 240, 245, 255, 2);
 }
@@ -815,7 +847,7 @@ static void policeTick() {
     for (int d = DETAILS - 1; d >= 0; --d) if (file[d].known) {
         const float w = (0.018f + 0.0115f * std::string_view(DETAIL[d]).size()) * wide;
         const bool same = matches(d);
-        g::DRAW_RECT(x - w / 2, UNDER, w, 0.024f, same ? PINK.r : 40, same ? PINK.g : 40, same ? PINK.b : 50, same ? 225 : 170, false);
+        smooth(x - w / 2, UNDER, w / squash(), 0.024f, 0.006f, same ? PINK : Tint{40, 40, 50}, same ? 225 : 170);
         drawText(DETAIL[d], x - w / 2, UNDER - 0.0125f, 0.29f, 4, 255, 255, 255, same ? 255 : 120, 1);
         x -= w + 0.006f * wide;
     }
@@ -868,8 +900,8 @@ static void fuelTick(float dt) {
     } else settle();
     if (fuel > 0.25f && !pump) return;
     const float wide = squash();
-    g::DRAW_RECT(0.5f, 0.945f, 0.2f * wide, 0.012f, 20, 20, 28, 200, false);
-    g::DRAW_RECT(0.5f - 0.1f * wide * (1 - fuel), 0.945f, 0.2f * wide * fuel, 0.008f, fuel < 0.1f ? 255 : PINK.r, fuel < 0.1f ? 60 : PINK.g, fuel < 0.1f ? 60 : PINK.b, 255, false);
+    smooth(0.5f, 0.945f, 0.2f, 0.012f, 0.006f, {20, 20, 28}, 200);
+    if (fuel > 0) smooth(0.5f - 0.098f * wide * (1 - fuel), 0.945f, 0.196f * fuel, 0.008f, 0.004f, fuel < 0.1f ? Tint{255, 60, 60} : PINK);
 }
 
 static void everythingBack() {

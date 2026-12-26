@@ -4,7 +4,7 @@
         const auto clean = [] { return entities.empty() && blipsMade.empty(); };
         // turn the dial until it goes pink, then hold still
         const auto crack = [] {
-            const auto in = [] { return std::any_of(lastDrawn.begin(), lastDrawn.end(), [](const std::string &l) { return l[0] == 'R' && l.find("\t0.014000\t255\t92\t158\t255") != std::string::npos; }); };
+            const auto in = [] { return std::any_of(lastDrawn.begin(), lastDrawn.end(), [](const std::string &l) { return l[0] == 'R' && l.find("\t0.015000\t255\t92\t158\t255") != std::string::npos; }); };
             for (int i = 0; i < 400 && !in(); ++i) { stickX = 0.03f; run(1); }
             stickX = 0; run(150);
         };

@@ -30,11 +30,11 @@ static Vec3 doorOf(int car) {
     return g::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(car, low.x - 0.35f, 0.2f, 0);
 }
 static void dots(float x, float y, float r, float from, float to, Tint c, int a) {      // part of a circle, in turns
-    static constexpr int ALL = 36;
+    static constexpr int ALL = 30;
     for (int i = 0; i < ALL; ++i) {
         const float at = (i + 0.5f) / ALL;
         if (at < from || at > to) continue;
-        g::DRAW_RECT(x + std::sin(at * 6.2831853f) * r * squash(), y - std::cos(at * 6.2831853f) * r, 0.0095f * squash(), 0.0095f, c.r, c.g, c.b, a, false);
+        smooth(x + std::sin(at * 6.2831853f) * r * squash(), y - std::cos(at * 6.2831853f) * r, 0.0095f, 0.0095f, 0.00475f, c, a);
     }
 }
 void Dial::start() { aim = fill = 0; sweet = (dice(2) ? 1.0f : -1.0f) * (0.8f + dice(200) / 100.0f); }       // never right where you start
@@ -51,7 +51,7 @@ bool Dial::turn(float dt, float slack, float seconds, float x, float y) {
     dots(x, y, 0.072f, 0, 1, PINK, static_cast<int>(close * close * 220));                                    // a glow round the lock
     static unsigned long long tick = 0;
     if (close > 0 && nowMs() >= tick) { tick = nowMs() + static_cast<int>(600 - 500 * close); click("NAV_UP_DOWN"); }
-    g::DRAW_RECT(x + std::sin(aim) * 0.036f * squash(), y - std::cos(aim) * 0.036f, 0.014f * squash(), 0.014f, mix(240, PINK.r), mix(240, PINK.g), mix(245, PINK.b), 255, false);
+    smooth(x + std::sin(aim) * 0.036f * squash(), y - std::cos(aim) * 0.036f, 0.015f, 0.015f, 0.0075f, {mix(240, PINK.r), mix(240, PINK.g), mix(245, PINK.b)});
     drawText(onPad() ? "Right stick to the sweet spot, where it glows pink. Hold it" : "Mouse to the sweet spot, where it glows pink. Hold it there", 0.5f, 0.88f, 0.4f, 4, 255, 255, 255, 255, 1);
     return fill >= 1;
 }

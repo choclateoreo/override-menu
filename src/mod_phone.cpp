@@ -179,36 +179,34 @@ void control() {
 
 // Everything is drawn from the wheel's rectangles. Sizes are in screen heights; squash() turns them into widths.
 void box(float cx, float cy, float w, float h, Tint c, int a = 255) { g::DRAW_RECT(cx, cy, w * squash(), h, c.r, c.g, c.b, a, false); }
-void rounded(float cx, float cy, float w, float h, float r, Tint c) {
-    const int steps = r > 0.02f ? 9 : 5;
-    for (int i = 0; i <= steps; ++i) {         // slices that follow a quarter circle
-        const float t = 1 - (i + 0.5f) / steps, in = i == steps ? 0.0f : r * (1 - std::sqrt(1 - t * t));
-        box(cx, cy, w - 2 * in, h - 2 * r * i / steps, c);
-    }
-}
+constexpr Tint TILE{38, 32, 46};
 Tint blend(float t) { const auto mix = [t](int a, int b) { return static_cast<int>(a + (b - a) * t); }; return {mix(DARK.r, PINK.r), mix(DARK.g, PINK.g), mix(DARK.b, PINK.b)}; }
 
-struct Bit { int app; float x, y, w, h; int ink; };      // ink: 0 white, 1 the accent, 2 a hole
+struct Bit { int app; float x, y, w, h; int ink; float r = 0, to = -1; };      // ink: 0 white, 1 the accent, 2 a hole. r rounds it, to is the width at the bottom when the sides slope
 constexpr Bit ART[] = {
-    {MAPS, 0, -.12f, .42f, .34f, 1}, {MAPS, 0, -.12f, .32f, .44f, 1}, {MAPS, 0, .14f, .2f, .12f, 1}, {MAPS, 0, .25f, .08f, .1f, 1}, {MAPS, 0, -.12f, .14f, .14f, 0},
-    {BANK, -.22f, .11f, .15f, .3f, 0}, {BANK, 0, .02f, .15f, .48f, 0}, {BANK, .22f, -.07f, .15f, .66f, 1}, {BANK, 0, .31f, .66f, .05f, 0},
-    {WEATHER, 0, 0, .28f, .36f, 1}, {WEATHER, 0, 0, .36f, .28f, 1}, {WEATHER, 0, -.29f, .07f, .12f, 0}, {WEATHER, 0, .29f, .07f, .12f, 0}, {WEATHER, -.29f, 0, .12f, .07f, 0}, {WEATHER, .29f, 0, .12f, .07f, 0},
-    {WEATHER, -.23f, -.23f, .08f, .08f, 0}, {WEATHER, .23f, -.23f, .08f, .08f, 0}, {WEATHER, -.23f, .23f, .08f, .08f, 0}, {WEATHER, .23f, .23f, .08f, .08f, 0},
-    {CAMERA, -.14f, -.21f, .22f, .1f, 0}, {CAMERA, 0, .05f, .68f, .44f, 0}, {CAMERA, 0, .05f, .3f, .3f, 2}, {CAMERA, 0, .05f, .16f, .16f, 1},
-    {SOCIAL, -.15f, -.11f, .24f, .24f, 1}, {SOCIAL, .15f, -.11f, .24f, .24f, 1}, {SOCIAL, 0, .02f, .56f, .18f, 1}, {SOCIAL, 0, .16f, .36f, .11f, 1}, {SOCIAL, 0, .25f, .16f, .08f, 1},
-    {CONTACTS, 0, -.15f, .26f, .28f, 0}, {CONTACTS, 0, .11f, .4f, .08f, 1}, {CONTACTS, 0, .22f, .58f, .16f, 1},
-    {JOBS, 0, -.22f, .28f, .06f, 0}, {JOBS, -.11f, -.17f, .06f, .08f, 0}, {JOBS, .11f, -.17f, .06f, .08f, 0}, {JOBS, 0, .08f, .68f, .44f, 0}, {JOBS, 0, .05f, .68f, .04f, 2}, {JOBS, 0, .05f, .13f, .13f, 1},
-    {MESSAGES, 0, -.06f, .62f, .42f, 0}, {MESSAGES, -.16f, .2f, .14f, .14f, 0}, {MESSAGES, 0, -.14f, .42f, .06f, 1}, {MESSAGES, -.06f, 0, .3f, .06f, 2},
-    {SETTINGS, 0, 0, .42f, .42f, 0}, {SETTINGS, 0, -.27f, .14f, .14f, 0}, {SETTINGS, 0, .27f, .14f, .14f, 0}, {SETTINGS, -.27f, 0, .14f, .14f, 0}, {SETTINGS, .27f, 0, .14f, .14f, 0},
-    {SETTINGS, -.2f, -.2f, .13f, .13f, 0}, {SETTINGS, .2f, -.2f, .13f, .13f, 0}, {SETTINGS, -.2f, .2f, .13f, .13f, 0}, {SETTINGS, .2f, .2f, .13f, .13f, 0}, {SETTINGS, 0, 0, .18f, .18f, 2},
+    {MAPS, 0, -.1f, .48f, .48f, 1, .24f}, {MAPS, 0, .175f, .41f, .33f, 1, 0, .02f}, {MAPS, 0, -.1f, .2f, .2f, 0, .1f},
+    {BANK, -.22f, .11f, .15f, .3f, 0, .03f}, {BANK, 0, .02f, .15f, .48f, 0, .03f}, {BANK, .22f, -.07f, .15f, .66f, 1, .03f}, {BANK, 0, .33f, .66f, .05f, 0, .025f},
+    {WEATHER, 0, 0, .36f, .36f, 1, .18f}, {WEATHER, 0, -.31f, .07f, .13f, 0, .035f}, {WEATHER, 0, .31f, .07f, .13f, 0, .035f}, {WEATHER, -.31f, 0, .13f, .07f, 0, .035f}, {WEATHER, .31f, 0, .13f, .07f, 0, .035f},
+    {WEATHER, -.22f, -.22f, .09f, .09f, 0, .045f}, {WEATHER, .22f, -.22f, .09f, .09f, 0, .045f}, {WEATHER, -.22f, .22f, .09f, .09f, 0, .045f}, {WEATHER, .22f, .22f, .09f, .09f, 0, .045f},
+    {CAMERA, 0, -.18f, .28f, .18f, 0, .05f}, {CAMERA, 0, .05f, .7f, .46f, 0, .09f}, {CAMERA, 0, .05f, .34f, .34f, 2, .17f}, {CAMERA, 0, .05f, .2f, .2f, 1, .1f},
+    {SOCIAL, -.145f, -.1f, .34f, .34f, 1, .17f}, {SOCIAL, .145f, -.1f, .34f, .34f, 1, .17f}, {SOCIAL, 0, -.04f, .3f, .12f, 1}, {SOCIAL, 0, .17f, .545f, .31f, 1, 0, 0},
+    {CONTACTS, 0, -.16f, .3f, .3f, 0, .15f}, {CONTACTS, 0, .2f, .58f, .3f, 1, .15f},
+    {JOBS, 0, -.19f, .32f, .2f, 0, .06f}, {JOBS, 0, -.17f, .2f, .12f, 2, .02f}, {JOBS, 0, .08f, .72f, .46f, 0, .08f}, {JOBS, 0, .05f, .72f, .035f, 2}, {JOBS, 0, .05f, .14f, .14f, 1, .03f},
+    {MESSAGES, 0, -.05f, .7f, .46f, 0, .12f}, {MESSAGES, -.16f, .24f, .2f, .16f, 0, 0, .02f}, {MESSAGES, 0, -.13f, .44f, .06f, 1, .03f}, {MESSAGES, -.07f, .02f, .3f, .06f, 2, .03f},
+    {SETTINGS, 0, 0, .46f, .46f, 0, .23f}, {SETTINGS, 0, 0, .13f, .66f, 0, .04f}, {SETTINGS, 0, 0, .66f, .13f, 0, .04f},
+    {SETTINGS, -.2f, -.2f, .16f, .16f, 0, .08f}, {SETTINGS, .2f, -.2f, .16f, .16f, 0, .08f}, {SETTINGS, -.2f, .2f, .16f, .16f, 0, .08f}, {SETTINGS, .2f, .2f, .16f, .16f, 0, .08f}, {SETTINGS, 0, 0, .2f, .2f, 2, .1f},
 };
 
 void icon(int which, float cx, float cy, bool sel) {
     constexpr float S = 0.068f;
-    const Tint back_ = sel ? PINK : DARK;
-    rounded(cx, cy, S, S, 0.014f, back_);
-    for (const Bit &b : ART)
-        if (b.app == which) box(cx + b.x * S * squash(), cy + b.y * S, b.w * S, b.h * S, b.ink == 0 ? WHITE : b.ink == 2 ? back_ : sel ? DARK : PINK);
+    const Tint back_ = sel ? PINK : TILE;
+    smooth(cx, cy, S, S, 0.015f, back_);
+    for (const Bit &b : ART) {
+        if (b.app != which) continue;
+        const Tint c = b.ink == 0 ? WHITE : b.ink == 2 ? back_ : sel ? DARK : PINK;
+        if (b.to >= 0) taper(cx + b.x * S * squash(), cy + b.y * S, b.w * S, b.h * S, b.to * S, c);
+        else smooth(cx + b.x * S * squash(), cy + b.y * S, b.w * S, b.h * S, b.r * S, c);
+    }
 }
 
 void draw(float shown) {
@@ -218,14 +216,13 @@ void draw(float shown) {
     const auto text = [size](const std::string &t, float tx, float ty, float s, Tint c, int align = 1) { drawText(t, tx, ty, s * size, 4, c.r, c.g, c.b, 255, align); };
     const float left_ = x - (W / 2 - 0.018f) * wide, right_ = x + (W / 2 - 0.018f) * wide;
 
-    rounded(x, top + H / 2, W + 0.008f, H + 0.008f, 0.028f, GREY);                       // the rim
-    rounded(x, top + H / 2, W, H, 0.026f, DARK);
-    for (int i = 0; i < 9; ++i) box(x, top + 0.04f + i * 0.054f + 0.027f, W - 0.012f, 0.055f, blend(i * 0.055f));   // wallpaper
-    box(x, top + 0.013f, 0.08f, 0.016f, {0, 0, 0});                                     // the notch
+    smooth(x, top + H / 2, W, H, 0.026f, DARK);
+    for (int i = 0; i < 27; ++i) box(x, top + 0.04f + (i + 0.5f) * 0.018f, W, 0.0182f, blend(i * 0.0185f));      // wallpaper: colors that run into each other
+    smooth(x, top + 0.02f, 0.07f, 0.018f, 0.009f, {0, 0, 0});                                     // the notch
 
     text(timeNow(), left_, top + 0.009f, 0.3f, WHITE, 0);
     for (int i = 0; i < 4; ++i) box(right_ - (0.062f - i * 0.008f) * wide, top + 0.029f - 0.002f * i, 0.005f, 0.005f + 0.004f * i, WHITE);   // signal
-    box(right_ - 0.012f * wide, top + 0.025f, 0.026f, 0.013f, GREY); box(right_ - 0.016f * wide, top + 0.025f, 0.015f, 0.009f, WHITE);        // battery
+    smooth(right_ - 0.012f * wide, top + 0.025f, 0.026f, 0.013f, 0.003f, GREY); smooth(right_ - 0.016f * wide, top + 0.025f, 0.015f, 0.008f, 0.002f, WHITE);        // battery
     box(right_ + 0.003f * wide, top + 0.025f, 0.003f, 0.006f, GREY);
 
     const float slide = turned ? 1 - std::min(1.0f, (nowMs() - turned) / 160.0f) : 0.0f;      // a new page comes in from the side
@@ -234,12 +231,12 @@ void draw(float shown) {
         for (int i = 0; i < 9; ++i) {
             const float cx = cx0 + (i % 3 - 1) * 0.089f * wide, cy = top + 0.095f + (i / 3) * 0.112f;
             const bool sel = i == pick;
-            if (sel) rounded(cx, cy, 0.078f, 0.078f, 0.018f, WHITE);
+            if (sel) smooth(cx, cy, 0.076f, 0.076f, 0.019f, WHITE);
             icon(i, cx, cy, sel);
-            if (i == BANK && unread) rounded(cx + 0.033f * wide, cy - 0.033f, 0.018f, 0.018f, 0.005f, PINK);
+            if (i == BANK && unread) smooth(cx + 0.033f * wide, cy - 0.033f, 0.018f, 0.018f, 0.005f, PINK);
             text(APPS[i], cx, cy + 0.04f, 0.27f, WHITE);
         }
-        rounded(x, top + 0.45f, W - 0.035f, 0.056f, 0.012f, DARK);
+        smooth(x, top + 0.45f, W - 0.035f, 0.056f, 0.012f, DARK);
         text(unread ? "Bank" : "Cash", left_ + 0.01f * wide, top + 0.436f, 0.3f, GREY, 0);
         text(unread ? "+" + money(arrived) : money(cashNow()), right_ - 0.01f * wide, top + 0.434f, 0.36f, PINK, 2);
     } else {
@@ -255,7 +252,7 @@ void draw(float shown) {
                 }
                 const float tall = 0.018f + 0.022f * lines.size();
                 if (y + tall > top + H - 0.05f) break;
-                rounded(cx0, y + tall / 2, W - 0.035f, tall, 0.01f, DARK);
+                smooth(cx0, y + tall / 2, W - 0.035f, tall, 0.01f, DARK);
                 for (size_t i = 0; i < lines.size(); ++i) text(lines[i], cx0 - (W / 2 - 0.03f) * wide, y + 0.007f + 0.022f * i, 0.28f, WHITE, 0);
                 y += tall + 0.007f;
             }
@@ -267,7 +264,7 @@ void draw(float shown) {
         for (int i = first; i < count && i < first + 7; ++i) {
             const float y = top + 0.132f + (i - first) * 0.048f;
             const bool sel = picks && i == pick;
-            rounded(cx0, y + 0.018f, W - 0.035f, 0.043f, 0.01f, sel ? PINK : DARK);
+            smooth(cx0, y + 0.018f, W - 0.035f, 0.043f, 0.01f, sel ? PINK : DARK);
             text(list[i], cx0 - (W / 2 - 0.03f) * wide, y + 0.006f, 0.3f, WHITE, 0);
             if (app == MAPS && i < 5) text(miles(nearest(i)), cx0 + (W / 2 - 0.03f) * wide, y + 0.006f, 0.28f, sel ? WHITE : GREY, 2);
         }
@@ -276,14 +273,14 @@ void draw(float shown) {
             if (pick < static_cast<int>(about.size())) {
                 std::string one = about[pick]->hint, two;
                 if (const size_t cut = one.rfind(' ', 32); one.size() > 32 && cut != std::string::npos) { two = one.substr(cut + 1); one.resize(cut); }
-                rounded(x, top + 0.492f, W - 0.035f, 0.05f, 0.01f, DARK);
+                smooth(x, top + 0.492f, W - 0.035f, 0.05f, 0.01f, DARK);
                 text(one, x, top + 0.47f, 0.26f, WHITE); text(two, x, top + 0.492f, 0.26f, WHITE);
             }
         }
     }
-    rounded(x, top + H - 0.028f, W - 0.035f, 0.028f, 0.008f, DARK);
+    smooth(x, top + H - 0.028f, W - 0.035f, 0.028f, 0.008f, DARK);
     text(onPad() ? "A open   B back" : "E open   G back", x, top + H - 0.042f, 0.27f, WHITE);
-    box(x, top + H - 0.008f, 0.09f, 0.004f, WHITE);                                       // the home bar
+    smooth(x, top + H - 0.01f, 0.09f, 0.004f, 0.002f, WHITE);                                       // the home bar
 }
 
 // Closed, this is one key check and a look at the money every few seconds.
