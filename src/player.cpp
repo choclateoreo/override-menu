@@ -80,16 +80,21 @@ std::vector<int> closestCars(float radius) {
     return nearby(all, n, radius, myCar());
 }
 
-static void giveMoney() {
+static const char *wallet() {
     const unsigned model = g::GET_ENTITY_MODEL(me());
-    const char *stat = model == joaat("player_zero") ? "SP0_TOTAL_CASH" : model == joaat("player_one") ? "SP1_TOTAL_CASH"
-                     : model == joaat("player_two") ? "SP2_TOTAL_CASH" : nullptr;
-    if (!stat) return toast("Only Michael, Franklin and Trevor have a wallet.");
-    int now = 0;
-    g::STAT_GET_INT(joaat(stat), &now, -1);
-    g::STAT_SET_INT(joaat(stat), static_cast<int>(std::min(2'000'000'000LL, 0LL + now + CASH[cash])), true);
-    toast("Money added.");
+    return model == joaat("player_zero") ? "SP0_TOTAL_CASH" : model == joaat("player_one") ? "SP1_TOTAL_CASH" : model == joaat("player_two") ? "SP2_TOTAL_CASH" : nullptr;
 }
+int cashNow() {
+    int now = 0;
+    if (const char *stat = wallet()) g::STAT_GET_INT(joaat(stat), &now, -1);
+    return now;
+}
+bool pay(int change) {
+    const char *stat = wallet();
+    if (stat) g::STAT_SET_INT(joaat(stat), static_cast<int>(std::clamp(0LL + cashNow() + change, 0LL, 2'000'000'000LL)), true);
+    return stat;
+}
+static void giveMoney() { toast(pay(CASH[cash]) ? "Money added." : "Only Michael, Franklin and Trevor have a wallet."); }
 static void setStars() {
     if (stars && neverWanted) { neverWanted = false; settingsSave(); toast("Never wanted is now off."); }
     if (stars) { g::SET_PLAYER_WANTED_LEVEL(g::PLAYER_ID(), stars, false); g::SET_PLAYER_WANTED_LEVEL_NOW(g::PLAYER_ID(), false); }

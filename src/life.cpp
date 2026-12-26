@@ -20,13 +20,13 @@ static constexpr size_t MOST = 28;
 static constexpr int MOST_BUSY = 9;            // the street should keep moving
 
 bool peopleAreReal() { return real; }
-static float apart(Vec3 a, Vec3 b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)); }
+float apart(Vec3 a, Vec3 b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)); }
 
 // Pedestrian voices don't all have the same lines, and the game can't tell us which. So when a line doesn't start,
 // play one that nearly every voice has. The share of voices with each line comes from the game's own files.
 struct Spoken { int ped; const char *backup, *how; unsigned long long until; };
 static std::vector<Spoken> spoken;
-static void say(int ped, const char *line, const char *backup = nullptr, const char *how = "SPEECH_PARAMS_FORCE") {
+void say(int ped, const char *line, const char *backup, const char *how) {
     if (g::IS_ANY_SPEECH_PLAYING(ped)) return;
     g::PLAY_PED_AMBIENT_SPEECH_NATIVE(ped, line, how, 1);
     if (backup && spoken.size() < 8) spoken.push_back({ped, backup, how, nowMs() + 700});
@@ -40,7 +40,7 @@ static void backUps() {
     });
 }
 static constexpr const char *SHOUT = "SPEECH_PARAMS_FORCE_SHOUTED";
-static void gesture(int ped, const char *name) {
+void gesture(int ped, const char *name) {
     const char *dict = g::IS_PED_MALE(ped) ? "gestures@m@standing@casual" : "gestures@f@standing@casual";
     if (!g::HAS_ANIM_DICT_LOADED(dict)) return g::REQUEST_ANIM_DICT(dict);
     g::TASK_PLAY_ANIM(ped, dict, name, 8, -8, -1, 48, 0, false, false, false);     // 48: arms only, on top of what they're doing
@@ -58,7 +58,7 @@ static void walkStyle(int ped, Person &p) {
     p.walk = true;
 }
 static bool onPavement(Vec3 at) { Vec3 safe; return g::GET_SAFE_COORD_FOR_PED(at.x, at.y, at.z, true, &safe, 0) && apart(at, safe) < 3; }
-static bool watching(Vec3 mine, Vec3 theirs) {  // are you looking right at them?
+bool watching(Vec3 mine, Vec3 theirs) {
     const float yaw = g::GET_GAMEPLAY_CAM_ROT(2).z * 0.0174533f, far = std::max(0.1f, apart(mine, theirs));
     return (-std::sin(yaw) * (theirs.x - mine.x) + std::cos(yaw) * (theirs.y - mine.y)) / far > 0.93f;
 }
@@ -260,9 +260,9 @@ static void letGo() {
 void lifeTick() {
     static unsigned long long next = 0;
     static size_t turn = 0;
+    backUps();
     if (!real || peopleAreFighting() || chaosLeft() || g::GET_MISSION_FLAG()) { if (!people.empty()) letGo(); return; }
     for (const char *dict : {"gestures@m@standing@casual", "gestures@f@standing@casual"}) if (!g::HAS_ANIM_DICT_LOADED(dict)) g::REQUEST_ANIM_DICT(dict);
-    backUps();
     if (stared.ped) stareTick();
     if (nowMs() >= next) { next = nowMs() + 1000; return lookAround(); }        // never in the same frame as thinking
     if (order_.empty()) return;

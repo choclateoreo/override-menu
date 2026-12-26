@@ -121,6 +121,7 @@ void quietControls() {
 } // namespace
 
 bool menuOpen() { return page != nullptr; }
+void menuShow(Page &p) { p.parent = nullptr; p.sel = p.top = 0; show(&p); }
 bool menuTyping() { return page && page->typing; }
 
 void drawText(const std::string &text, float x, float y, float scale, int font, int r, int gr, int b, int a, int align) {
@@ -236,7 +237,7 @@ void menuDraw() {
 void frame() {
     if (extra) extra->tick();                  // first, so what it draws sits behind the menu
     const double began = exactMs();
-    playerTick(); bodyTick(); carTick(); garageTick(); crashTick(); gunTick(); peopleTick(); lifeTick(); worldTick(); chaosTick();
+    playerTick(); bodyTick(); carTick(); garageTick(); crashTick(); gunTick(); peopleTick(); lifeTick(); sixTick(); worldTick(); chaosTick();
     // Once a minute, note how long all of that takes, so slowness can be seen from outside the game.
     static double total = 0, worst = 0;
     static int count = 0;

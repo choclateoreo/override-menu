@@ -7,9 +7,9 @@ for f in pathlib.Path(sys.argv[1]).glob('*.txt'):
     for line in f.read_text('utf-8').splitlines():
         t, *a = line.split('\t'); lay = Image.new('RGBA', (W, H)); d = ImageDraw.Draw(lay)
         if t == 'R':
-            x, y, w, h = map(float, a[:4]); d.rectangle([(x-w/2)*W, (y-h/2)*H, (x+w/2)*W-1, (y+h/2)*H-1], fill=tuple(map(int, a[4:8])))
+            x, y, w, h = map(float, a[:4]); d.rectangle([(x-w/2)*W, (y-h/2)*H, max((x-w/2)*W, (x+w/2)*W-1), max((y-h/2)*H, (y+h/2)*H-1)], fill=tuple(map(int, a[4:8])))
         else:
             x, y, s = map(float, a[:3]); font = ImageFont.truetype('bahnschrift.ttf' if a[3] == '4' else 'arial.ttf', int(s*H*(0.062 if a[3]=='4' else 0.054)))
             w = d.textlength(a[9], font=font); d.text((x*W - (0, w/2, w)[int(a[8])], y*H + 3), a[9], font=font, fill=tuple(map(int, a[4:8])))
         im.paste(lay, (0, 0), lay)
-    im.crop((0, 0, 1100 if f.stem == 'chaos' else 560, 560)).save(f.with_suffix('.png'))
+    im.crop((0, 0, W, H) if f.stem.startswith('six_') else (0, 0, 1100 if f.stem == 'chaos' else 560, 560)).save(f.with_suffix('.png'))

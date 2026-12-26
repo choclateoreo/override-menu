@@ -33,5 +33,6 @@ void frame();                                  // draws, runs active cheats, the
 void menuInput();
 void menuDraw();
 bool menuOpen();
+void menuShow(Page &page);                      // opens straight to this page
 bool menuTyping();                             // letters are going into the search box
 void drawText(const std::string &text, float x, float y, float scale, int font, int r, int g, int b, int a, int align = 0);

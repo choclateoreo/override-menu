@@ -1,15 +1,15 @@
 #pragma once
 #include "hook.h"
 #include "menu.h"
-constexpr const char *VERSION = "1.3.3";       // the same as in switch/Switch.cs
+constexpr const char *VERSION = "1.4.0";       // the same as in switch/Switch.cs
 double exactMs();                              // for timing the menu itself
 void checkForUpdate();                         // gets a newer version ready while you play
 std::string updateReady();                     // its number, or empty
 Page &mainPage();
 Page &playerPage(); Page &carPage(); Page &gunPage(); Page &teleportPage(); Page &worldPage();
-Page &peoplePage(); Page &buildPage(); Page &movesPage(); Page &becomePage();
+Page &peoplePage(); Page &buildPage(); Page &sixPage(); Page &movesPage(); Page &becomePage();
 void bodyItems(Page &player); void garageItems(Page &cars); void crashItems(Page &cars); void lifeItems(Page &people);   // add their rows to those pages
-void playerTick(); void carTick(); void gunTick(); void worldTick(); void chaosTick(); void peopleTick(); void bodyTick(); void garageTick(); void crashTick(); void lifeTick();
+void playerTick(); void carTick(); void gunTick(); void worldTick(); void chaosTick(); void peopleTick(); void bodyTick(); void garageTick(); void crashTick(); void lifeTick(); void sixTick();
 
 void chaosToggle(); void chaosStop();
 int chaosLeft();                               // seconds left, 0 when off
@@ -28,6 +28,11 @@ struct Extra { const char *label, *hint; Page &(*page)(); void (*tick)(); };
 extern const Extra *extra;
 void cheatsOff();                              // everything back to normal
 
+void sixCalm();                                // GTA 6 mode: the police drop it
+int cashNow(); bool pay(int change);           // the character's money; false when they have no wallet
+float apart(Vec3 a, Vec3 b); bool watching(Vec3 mine, Vec3 theirs);     // are you looking right at them?
+void say(int ped, const char *line, const char *backup = nullptr, const char *how = "SPEECH_PARAMS_FORCE");   // backup: when their voice lacks the line
+void gesture(int ped, const char *name);
 int me();                                      // the player's ped
 int myCar();                                   // 0 when on foot
 bool carIsProtected(); void dropProtection();   // Unbreakable car

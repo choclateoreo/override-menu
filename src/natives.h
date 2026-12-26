@@ -11,6 +11,7 @@ constexpr unsigned long long ANIMPOSTFX_PLAY = 0x2206BF9A37B7F724;
 constexpr unsigned long long ANIMPOSTFX_STOP = 0x068E835A1D0DC0E3;
 constexpr unsigned long long APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS = 0x18FF00FC7EFF559E;
 constexpr unsigned long long APPLY_PED_DAMAGE_PACK = 0x46DF918788CB093F;
+constexpr unsigned long long ATTACH_ENTITY_TO_ENTITY = 0x6B9BBD38AB0796DF;
 constexpr unsigned long long BEGIN_TEXT_COMMAND_DISPLAY_TEXT = 0x25FBB336DF1804CB;
 constexpr unsigned long long BEGIN_TEXT_COMMAND_THEFEED_POST = 0x202709F4C58A0424;
 constexpr unsigned long long CLEAR_AREA = 0xA56F01F3765B93A0;
@@ -29,6 +30,7 @@ constexpr unsigned long long CREATE_PED = 0xD49F9B0955C367DE;
 constexpr unsigned long long CREATE_RANDOM_PED = 0xB4AC7D0CF06BFE8F;
 constexpr unsigned long long CREATE_VEHICLE = 0xAF35D0D2583051B0;
 constexpr unsigned long long DELETE_ENTITY = 0xAE3CBE5BF394C9C9;
+constexpr unsigned long long DETACH_ENTITY = 0x961AC54BF0613F5D;
 constexpr unsigned long long DISABLE_ALL_CONTROL_ACTIONS = 0x5F4B6931816E599B;
 constexpr unsigned long long DISABLE_CONTROL_ACTION = 0xFE99B66D079CF6BC;
 constexpr unsigned long long DOES_ENTITY_EXIST = 0x7239B21A38F536BA;
@@ -39,13 +41,18 @@ constexpr unsigned long long END_TEXT_COMMAND_THEFEED_POST_TICKER = 0x2ED7843F8F
 constexpr unsigned long long EXPLODE_VEHICLE = 0xBA71116ADF5B514C;
 constexpr unsigned long long FORCE_GROUND_SNOW_PASS = 0x6E9EF3A33C8899F8;
 constexpr unsigned long long FREEZE_ENTITY_POSITION = 0x428CA6DBD1094446;
+constexpr unsigned long long GET_AMMO_IN_PED_WEAPON = 0x015A522136D7F951;
 constexpr unsigned long long GET_ASPECT_RATIO = 0xF1307EF624A80D87;
 constexpr unsigned long long GET_BLIP_INFO_ID_COORD = 0xFA7C7F0AADF25D09;
+constexpr unsigned long long GET_CLOCK_DAY_OF_MONTH = 0x3D10BC92A4DB1D35;
 constexpr unsigned long long GET_CLOCK_HOURS = 0x25223CA6B4D20B7F;
+constexpr unsigned long long GET_CONVERTIBLE_ROOF_STATE = 0xF8C397922FC03F41;
+constexpr unsigned long long GET_DISABLED_CONTROL_NORMAL = 0x11E65974A982637C;
 constexpr unsigned long long GET_DISPLAY_NAME_FROM_VEHICLE_MODEL = 0xB215AAC32D25D019;
 constexpr unsigned long long GET_DLC_VEHICLE_MODEL = 0xECC01B7C5763333C;
 constexpr unsigned long long GET_ENTITY_COORDS = 0x3FEF770D40960D5A;
 constexpr unsigned long long GET_ENTITY_HEADING = 0xE83D4F9BA2A38914;
+constexpr unsigned long long GET_ENTITY_HEALTH = 0xEEF059FAD016D209;
 constexpr unsigned long long GET_ENTITY_MAX_HEALTH = 0x15D757606D170C3C;
 constexpr unsigned long long GET_ENTITY_MODEL = 0x9F47B058362C84B5;
 constexpr unsigned long long GET_ENTITY_PLAYER_IS_FREE_AIMING_AT = 0x2975C866E6713290;
@@ -57,6 +64,7 @@ constexpr unsigned long long GET_FRAME_TIME = 0x15C40837039FFAF7;
 constexpr unsigned long long GET_GAMEPLAY_CAM_COORD = 0x14D6F5678D8F1B37;
 constexpr unsigned long long GET_GAMEPLAY_CAM_ROT = 0x837765A25378F0BB;
 constexpr unsigned long long GET_GROUND_Z_FOR_3D_COORD = 0xC906A7DAB05C8D2B;
+constexpr unsigned long long GET_IS_VEHICLE_ENGINE_RUNNING = 0xAE31E7DF9B5B132E;
 constexpr unsigned long long GET_MAKE_NAME_FROM_VEHICLE_MODEL = 0xF7AF4F159FF99F97;
 constexpr unsigned long long GET_MISSION_FLAG = 0xA33CDCCDA663159E;
 constexpr unsigned long long GET_MODEL_DIMENSIONS = 0x03E8D3D5F549087A;
@@ -81,29 +89,35 @@ constexpr unsigned long long GET_PLAYER_WANTED_LEVEL = 0xE28E54788CE8F12D;
 constexpr unsigned long long GET_RAIN_LEVEL = 0x96695E368AD855F3;
 constexpr unsigned long long GET_RANDOM_INT_IN_RANGE = 0xD53343AA4FB7DD28;
 constexpr unsigned long long GET_SAFE_COORD_FOR_PED = 0xB61C8E878A4199CA;
+constexpr unsigned long long GET_SELECTED_PED_WEAPON = 0x0A6DB4965674D243;
 constexpr unsigned long long GET_TIMECYCLE_MODIFIER_INDEX = 0xFDF3D97C674AFB66;
 constexpr unsigned long long GET_VEHICLE_COLOURS = 0xA19435F193E081AC;
+constexpr unsigned long long GET_VEHICLE_DOOR_ANGLE_RATIO = 0xFE3F9C29F7B32BD5;
 constexpr unsigned long long GET_VEHICLE_ENGINE_HEALTH = 0xC45D23BAF168AAB8;
 constexpr unsigned long long GET_VEHICLE_MOD = 0x772960298DA26FDB;
 constexpr unsigned long long GET_VEHICLE_PED_IS_IN = 0x9A9112A0FE9A4713;
 constexpr unsigned long long GET_VEHICLE_WINDOW_TINT = 0x0EE21293DAD47C95;
 constexpr unsigned long long GET_WATER_HEIGHT = 0xF6829842C06AE524;
 constexpr unsigned long long GET_WAYPOINT_BLIP_ENUM_ID = 0x186E5D252FA50E7D;
+constexpr unsigned long long GIVE_PED_HELMET = 0x54C7C4A94367717E;
 constexpr unsigned long long GIVE_WEAPON_TO_PED = 0xBF0FD6E56C964FCB;
 constexpr unsigned long long HAS_ANIM_DICT_LOADED = 0xD031A9162D01088C;
 constexpr unsigned long long HAS_CLIP_SET_LOADED = 0x318234F4F3738AF3;
 constexpr unsigned long long HAS_COLLISION_LOADED_AROUND_ENTITY = 0xE9676F61BC0B3321;
+constexpr unsigned long long HAS_ENTITY_CLEAR_LOS_TO_ENTITY = 0xFCDFF7B72D23A1AC;
 constexpr unsigned long long HAS_ENTITY_COLLIDED_WITH_ANYTHING = 0x8BAD02F0368D9E14;
 constexpr unsigned long long HAS_MODEL_LOADED = 0x98A4EB5D89A0C952;
 constexpr unsigned long long HAS_PED_GOT_WEAPON = 0x8DECB02F88F428BC;
 constexpr unsigned long long HAS_WEAPON_ASSET_LOADED = 0x36E353271F0E90EE;
 constexpr unsigned long long HIDE_HUD_AND_RADAR_THIS_FRAME = 0x719FF505F097FD20;
+constexpr unsigned long long HIDE_HUD_COMPONENT_THIS_FRAME = 0x6806C51AD12B83B8;
 constexpr unsigned long long IS_ANY_SPEECH_PLAYING = 0x729072355FA39EC9;
 constexpr unsigned long long IS_CONTROL_PRESSED = 0xF3A21BCD95725A4A;
 constexpr unsigned long long IS_CUTSCENE_PLAYING = 0xD3C2E180A40F031E;
 constexpr unsigned long long IS_DISABLED_CONTROL_PRESSED = 0xE2587F8CBBD87B1D;
 constexpr unsigned long long IS_ENTITY_A_MISSION_ENTITY = 0x0A7B270912999B3C;
 constexpr unsigned long long IS_ENTITY_A_PED = 0x524AC5ECEA15343E;
+constexpr unsigned long long IS_ENTITY_PLAYING_ANIM = 0x1F0B79228E461EC9;
 constexpr unsigned long long IS_MODEL_A_VEHICLE = 0x19AAC8F07BFEC53E;
 constexpr unsigned long long IS_MODEL_IN_CDIMAGE = 0x35B9E0803292B641;
 constexpr unsigned long long IS_PAUSE_MENU_ACTIVE = 0xB0034A223497FFCB;
@@ -113,22 +127,29 @@ constexpr unsigned long long IS_PED_FLEEING = 0xBBCCE00B381F8482;
 constexpr unsigned long long IS_PED_HUMAN = 0xB980061DA992779D;
 constexpr unsigned long long IS_PED_IN_ANY_VEHICLE = 0x997ABD671D25CA0B;
 constexpr unsigned long long IS_PED_IN_COMBAT = 0x4859F1FC66A6278E;
+constexpr unsigned long long IS_PED_JUMPING = 0xCEDABC5900A0BF97;
 constexpr unsigned long long IS_PED_MALE = 0x6D9F5FAA7488BA46;
 constexpr unsigned long long IS_PED_RAGDOLL = 0x47E4E977581C5B55;
 constexpr unsigned long long IS_PED_SHOOTING = 0x34616828CD07F1A1;
+constexpr unsigned long long IS_PED_SWIMMING = 0x9DE327631295B4C2;
 constexpr unsigned long long IS_PED_USING_ANY_SCENARIO = 0x57AB4A3080F85143;
+constexpr unsigned long long IS_PED_WEARING_HELMET = 0xF33BDFE19B309B19;
+constexpr unsigned long long IS_PLAYER_BEING_ARRESTED = 0x388A47C51ABDAC8E;
 constexpr unsigned long long IS_PLAYER_DEAD = 0x424D4687FA1E5652;
 constexpr unsigned long long IS_PLAYER_FREE_AIMING = 0x2E397FD2ECD37C87;
 constexpr unsigned long long IS_PLAYER_FREE_AIMING_AT_ENTITY = 0x3C06B5C839B38F7B;
 constexpr unsigned long long IS_PLAYER_PLAYING = 0x5E9564D8246B909A;
 constexpr unsigned long long IS_SCREEN_FADED_OUT = 0xB16FCE9DDC7BA182;
+constexpr unsigned long long IS_THIS_MODEL_A_BIKE = 0xB50C0B0CEDC6CE84;
 constexpr unsigned long long IS_THIS_MODEL_A_CAR = 0x7F6DB52EEFC96DF8;
 constexpr unsigned long long IS_THIS_MODEL_A_HELI = 0xDCE4334788AF94EA;
 constexpr unsigned long long IS_USING_KEYBOARD_AND_MOUSE = 0xA571D46727E2B718;
+constexpr unsigned long long IS_VEHICLE_A_CONVERTIBLE = 0x52F357A30698BCCE;
 constexpr unsigned long long IS_VEHICLE_SEAT_FREE = 0x22AC59A870E6A669;
 constexpr unsigned long long IS_WAYPOINT_ACTIVE = 0x1DD1F58F493F1DA5;
 constexpr unsigned long long IS_WEAPON_VALID = 0x937C71165CF334B3;
 constexpr unsigned long long LOAD_CLOUD_HAT = 0xFC4842A34657BFCB;
+constexpr unsigned long long LOWER_CONVERTIBLE_ROOF = 0xDED51F703D0FA83D;
 constexpr unsigned long long MODIFY_VEHICLE_TOP_SPEED = 0x93A3996368C94158;
 constexpr unsigned long long OVERRIDE_LODSCALE_THIS_FRAME = 0xA76359FC80B2438E;
 constexpr unsigned long long PAUSE_CLOCK = 0x4055E40BD2DBEC1D;
@@ -137,17 +158,21 @@ constexpr unsigned long long PLAYER_ID = 0x4F8644AF03D0E0D6;
 constexpr unsigned long long PLAYER_PED_ID = 0xD80958FC74E988A6;
 constexpr unsigned long long PLAY_PED_AMBIENT_SPEECH_NATIVE = 0x8E04FEDD28D42462;
 constexpr unsigned long long PLAY_SOUND_FRONTEND = 0x67C540AA08E4A6F5;
+constexpr unsigned long long RAISE_CONVERTIBLE_ROOF = 0x8F5FB35D7E88FC70;
 constexpr unsigned long long REMOVE_ALL_PED_WEAPONS = 0xF25DF915FA38C5F3;
+constexpr unsigned long long REMOVE_PED_HELMET = 0xA7B2458D0AD6DED8;
 constexpr unsigned long long REQUEST_ANIM_DICT = 0xD3BD40951412FEF6;
 constexpr unsigned long long REQUEST_CLIP_SET = 0xD2A71E1A77418A49;
 constexpr unsigned long long REQUEST_COLLISION_AT_COORD = 0x07503F7948F491A7;
 constexpr unsigned long long REQUEST_MODEL = 0x963D27A58DF860AC;
 constexpr unsigned long long REQUEST_WEAPON_ASSET = 0x5443438F033E29C3;
 constexpr unsigned long long RESET_PED_MOVEMENT_CLIPSET = 0xAA74EC0CB0AAEA2C;
+constexpr unsigned long long RESET_PED_STRAFE_CLIPSET = 0x20510814175EA477;
 constexpr unsigned long long RESET_PLAYER_STAMINA = 0xA6F312FCCE9C1DFE;
 constexpr unsigned long long SET_BIGMAP_ACTIVE = 0x231C8F89D0539D8F;
 constexpr unsigned long long SET_BLOCKING_OF_NON_TEMPORARY_EVENTS = 0x9F8AA94D6D97DBF4;
 constexpr unsigned long long SET_CLOCK_TIME = 0x47C3B5848C3E45D8;
+constexpr unsigned long long SET_CURRENT_PED_WEAPON = 0xADF692B254977C0C;
 constexpr unsigned long long SET_DRIVER_ABILITY = 0xB195FFA8042FC5C3;
 constexpr unsigned long long SET_DRIVER_AGGRESSIVENESS = 0xA731F608CA104E3C;
 constexpr unsigned long long SET_ENTITY_AS_MISSION_ENTITY = 0xAD738C3085FE7E11;
@@ -195,10 +220,13 @@ constexpr unsigned long long SET_PED_NEVER_LEAVES_GROUP = 0x3DBFC55D5C9BB447;
 constexpr unsigned long long SET_PED_PROP_INDEX = 0x93376B65A266EB5F;
 constexpr unsigned long long SET_PED_RANDOM_COMPONENT_VARIATION = 0xC8A9481A01E63C28;
 constexpr unsigned long long SET_PED_RELATIONSHIP_GROUP_HASH = 0xC80A74AC829DDD92;
+constexpr unsigned long long SET_PED_STRAFE_CLIPSET = 0x29A28F3F8CF6D854;
 constexpr unsigned long long SET_PED_TO_RAGDOLL = 0xAE99FB955581844A;
 constexpr unsigned long long SET_PLAYER_INVINCIBLE = 0x239528EACDC3E7DE;
 constexpr unsigned long long SET_PLAYER_MELEE_WEAPON_DAMAGE_MODIFIER = 0x4A3DC7ECCC321032;
 constexpr unsigned long long SET_PLAYER_MODEL = 0x00A1CADD00108836;
+constexpr unsigned long long SET_PLAYER_NOISE_MULTIPLIER = 0xDB89EF50FF25FCE9;
+constexpr unsigned long long SET_PLAYER_WANTED_CENTRE_POSITION = 0x520E541A97A13354;
 constexpr unsigned long long SET_PLAYER_WANTED_LEVEL = 0x39FF19C64EF7DA5B;
 constexpr unsigned long long SET_PLAYER_WANTED_LEVEL_NOW = 0xE0A7D1E497FFCD6F;
 constexpr unsigned long long SET_PLAYER_WEAPON_DAMAGE_MODIFIER = 0xCE07B9F7817AADA3;
@@ -229,11 +257,14 @@ constexpr unsigned long long SET_VEHICLE_DIRT_LEVEL = 0x79D3B596FE44EE8B;
 constexpr unsigned long long SET_VEHICLE_DOORS_SHUT = 0x781B3D62BB013EF5;
 constexpr unsigned long long SET_VEHICLE_DOOR_BROKEN = 0xD4D4F6A4AB575A33;
 constexpr unsigned long long SET_VEHICLE_DOOR_OPEN = 0x7C65DAC73C35C862;
+constexpr unsigned long long SET_VEHICLE_DOOR_SHUT = 0x93D9BD300D7789E5;
 constexpr unsigned long long SET_VEHICLE_ENGINE_HEALTH = 0x45F6D8EEF34ABEF1;
 constexpr unsigned long long SET_VEHICLE_ENGINE_ON = 0x2497C4717C8B881E;
 constexpr unsigned long long SET_VEHICLE_FIXED = 0x115722B1B9C14C1C;
 constexpr unsigned long long SET_VEHICLE_FORWARD_SPEED = 0xAB54A438726D25D5;
 constexpr unsigned long long SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER = 0x2B5F9D2AF1F1722D;
+constexpr unsigned long long SET_VEHICLE_INDICATOR_LIGHTS = 0xB5D45264751B7DF0;
+constexpr unsigned long long SET_VEHICLE_LIGHTS = 0x34E710FF01247C5A;
 constexpr unsigned long long SET_VEHICLE_MOD = 0x6AF0636DDEDCB6DD;
 constexpr unsigned long long SET_VEHICLE_MOD_KIT = 0x1F2AA07F00B3217A;
 constexpr unsigned long long SET_VEHICLE_NUMBER_PLATE_TEXT = 0x95A88F0B409CDA47;
@@ -268,6 +299,7 @@ constexpr unsigned long long TASK_LOOK_AT_ENTITY = 0x69F4BE8C8CC4796C;
 constexpr unsigned long long TASK_PLAY_ANIM = 0xEA47FE3719165B94;
 constexpr unsigned long long TASK_SMART_FLEE_COORD = 0x94587F17E9C365D5;
 constexpr unsigned long long TASK_SMART_FLEE_PED = 0x22B0D0E37CCB840D;
+constexpr unsigned long long TASK_STAND_STILL = 0x919BE13EED931959;
 constexpr unsigned long long TASK_START_SCENARIO_IN_PLACE = 0x142A02425FF02BD9;
 constexpr unsigned long long TASK_TURN_PED_TO_FACE_COORD = 0x1DDA930A0AC38571;
 constexpr unsigned long long TASK_TURN_PED_TO_FACE_ENTITY = 0x5AD23D40115353AC;
@@ -275,6 +307,8 @@ constexpr unsigned long long TASK_VEHICLE_DRIVE_TO_COORD_LONGRANGE = 0x158BB33F9
 constexpr unsigned long long TASK_VEHICLE_DRIVE_WANDER = 0x480142959D337D00;
 constexpr unsigned long long TASK_WANDER_STANDARD = 0xBB9CE077274F6A1B;
 constexpr unsigned long long TOGGLE_VEHICLE_MOD = 0x2A1F4F37F95BAD08;
+constexpr unsigned long long TRIGGER_SCREENBLUR_FADE_IN = 0xA328A24AAA6B7FDC;
+constexpr unsigned long long TRIGGER_SCREENBLUR_FADE_OUT = 0xEFACC8AEF94430D5;
 constexpr unsigned long long UNLOAD_ALL_CLOUD_HATS = 0x957E790EA1727B64;
 }
 namespace g {
@@ -287,6 +321,7 @@ inline void ANIMPOSTFX_PLAY(const char* a0, int a1, bool a2) { return call<void>
 inline void ANIMPOSTFX_STOP(const char* a0) { return call<void>(id::ANIMPOSTFX_STOP, a0); }
 inline void APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS(int a0, int a1, float a2, float a3, float a4, bool a5, bool a6, bool a7, bool a8) { return call<void>(id::APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS, a0, a1, a2, a3, a4, a5, a6, a7, a8); }
 inline void APPLY_PED_DAMAGE_PACK(int a0, const char* a1, float a2, float a3) { return call<void>(id::APPLY_PED_DAMAGE_PACK, a0, a1, a2, a3); }
+inline void ATTACH_ENTITY_TO_ENTITY(int a0, int a1, int a2, float a3, float a4, float a5, float a6, float a7, float a8, bool a9, bool a10, bool a11, bool a12, int a13, bool a14, int a15) { return call<void>(id::ATTACH_ENTITY_TO_ENTITY, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15); }
 inline void BEGIN_TEXT_COMMAND_DISPLAY_TEXT(const char* a0) { return call<void>(id::BEGIN_TEXT_COMMAND_DISPLAY_TEXT, a0); }
 inline void BEGIN_TEXT_COMMAND_THEFEED_POST(const char* a0) { return call<void>(id::BEGIN_TEXT_COMMAND_THEFEED_POST, a0); }
 inline void CLEAR_AREA(float a0, float a1, float a2, float a3, bool a4, bool a5, bool a6, bool a7) { return call<void>(id::CLEAR_AREA, a0, a1, a2, a3, a4, a5, a6, a7); }
@@ -305,6 +340,7 @@ inline int CREATE_PED(int a0, unsigned a1, float a2, float a3, float a4, float a
 inline int CREATE_RANDOM_PED(float a0, float a1, float a2) { return call<int>(id::CREATE_RANDOM_PED, a0, a1, a2); }
 inline int CREATE_VEHICLE(unsigned a0, float a1, float a2, float a3, float a4, bool a5, bool a6, bool a7) { return call<int>(id::CREATE_VEHICLE, a0, a1, a2, a3, a4, a5, a6, a7); }
 inline void DELETE_ENTITY(int* a0) { return call<void>(id::DELETE_ENTITY, a0); }
+inline void DETACH_ENTITY(int a0, bool a1, bool a2) { return call<void>(id::DETACH_ENTITY, a0, a1, a2); }
 inline void DISABLE_ALL_CONTROL_ACTIONS(int a0) { return call<void>(id::DISABLE_ALL_CONTROL_ACTIONS, a0); }
 inline void DISABLE_CONTROL_ACTION(int a0, int a1, bool a2) { return call<void>(id::DISABLE_CONTROL_ACTION, a0, a1, a2); }
 inline bool DOES_ENTITY_EXIST(int a0) { return call<bool>(id::DOES_ENTITY_EXIST, a0); }
@@ -315,13 +351,18 @@ inline int END_TEXT_COMMAND_THEFEED_POST_TICKER(bool a0, bool a1) { return call<
 inline void EXPLODE_VEHICLE(int a0, bool a1, bool a2) { return call<void>(id::EXPLODE_VEHICLE, a0, a1, a2); }
 inline void FORCE_GROUND_SNOW_PASS(bool a0) { return call<void>(id::FORCE_GROUND_SNOW_PASS, a0); }
 inline void FREEZE_ENTITY_POSITION(int a0, bool a1) { return call<void>(id::FREEZE_ENTITY_POSITION, a0, a1); }
+inline int GET_AMMO_IN_PED_WEAPON(int a0, unsigned a1) { return call<int>(id::GET_AMMO_IN_PED_WEAPON, a0, a1); }
 inline float GET_ASPECT_RATIO(bool a0) { return call<float>(id::GET_ASPECT_RATIO, a0); }
 inline Vec3 GET_BLIP_INFO_ID_COORD(int a0) { return call<Vec3>(id::GET_BLIP_INFO_ID_COORD, a0); }
+inline int GET_CLOCK_DAY_OF_MONTH() { return call<int>(id::GET_CLOCK_DAY_OF_MONTH); }
 inline int GET_CLOCK_HOURS() { return call<int>(id::GET_CLOCK_HOURS); }
+inline int GET_CONVERTIBLE_ROOF_STATE(int a0) { return call<int>(id::GET_CONVERTIBLE_ROOF_STATE, a0); }
+inline float GET_DISABLED_CONTROL_NORMAL(int a0, int a1) { return call<float>(id::GET_DISABLED_CONTROL_NORMAL, a0, a1); }
 inline const char* GET_DISPLAY_NAME_FROM_VEHICLE_MODEL(unsigned a0) { return call<const char*>(id::GET_DISPLAY_NAME_FROM_VEHICLE_MODEL, a0); }
 inline unsigned GET_DLC_VEHICLE_MODEL(int a0) { return call<unsigned>(id::GET_DLC_VEHICLE_MODEL, a0); }
 inline Vec3 GET_ENTITY_COORDS(int a0, bool a1) { return call<Vec3>(id::GET_ENTITY_COORDS, a0, a1); }
 inline float GET_ENTITY_HEADING(int a0) { return call<float>(id::GET_ENTITY_HEADING, a0); }
+inline int GET_ENTITY_HEALTH(int a0) { return call<int>(id::GET_ENTITY_HEALTH, a0); }
 inline int GET_ENTITY_MAX_HEALTH(int a0) { return call<int>(id::GET_ENTITY_MAX_HEALTH, a0); }
 inline unsigned GET_ENTITY_MODEL(int a0) { return call<unsigned>(id::GET_ENTITY_MODEL, a0); }
 inline bool GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(int a0, int* a1) { return call<bool>(id::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT, a0, a1); }
@@ -333,6 +374,7 @@ inline float GET_FRAME_TIME() { return call<float>(id::GET_FRAME_TIME); }
 inline Vec3 GET_GAMEPLAY_CAM_COORD() { return call<Vec3>(id::GET_GAMEPLAY_CAM_COORD); }
 inline Vec3 GET_GAMEPLAY_CAM_ROT(int a0) { return call<Vec3>(id::GET_GAMEPLAY_CAM_ROT, a0); }
 inline bool GET_GROUND_Z_FOR_3D_COORD(float a0, float a1, float a2, float* a3, bool a4, bool a5) { return call<bool>(id::GET_GROUND_Z_FOR_3D_COORD, a0, a1, a2, a3, a4, a5); }
+inline bool GET_IS_VEHICLE_ENGINE_RUNNING(int a0) { return call<bool>(id::GET_IS_VEHICLE_ENGINE_RUNNING, a0); }
 inline const char* GET_MAKE_NAME_FROM_VEHICLE_MODEL(unsigned a0) { return call<const char*>(id::GET_MAKE_NAME_FROM_VEHICLE_MODEL, a0); }
 inline bool GET_MISSION_FLAG() { return call<bool>(id::GET_MISSION_FLAG); }
 inline void GET_MODEL_DIMENSIONS(unsigned a0, Vec3* a1, Vec3* a2) { return call<void>(id::GET_MODEL_DIMENSIONS, a0, a1, a2); }
@@ -357,29 +399,35 @@ inline int GET_PLAYER_WANTED_LEVEL(int a0) { return call<int>(id::GET_PLAYER_WAN
 inline float GET_RAIN_LEVEL() { return call<float>(id::GET_RAIN_LEVEL); }
 inline int GET_RANDOM_INT_IN_RANGE(int a0, int a1) { return call<int>(id::GET_RANDOM_INT_IN_RANGE, a0, a1); }
 inline bool GET_SAFE_COORD_FOR_PED(float a0, float a1, float a2, bool a3, Vec3* a4, int a5) { return call<bool>(id::GET_SAFE_COORD_FOR_PED, a0, a1, a2, a3, a4, a5); }
+inline unsigned GET_SELECTED_PED_WEAPON(int a0) { return call<unsigned>(id::GET_SELECTED_PED_WEAPON, a0); }
 inline int GET_TIMECYCLE_MODIFIER_INDEX() { return call<int>(id::GET_TIMECYCLE_MODIFIER_INDEX); }
 inline void GET_VEHICLE_COLOURS(int a0, int* a1, int* a2) { return call<void>(id::GET_VEHICLE_COLOURS, a0, a1, a2); }
+inline float GET_VEHICLE_DOOR_ANGLE_RATIO(int a0, int a1) { return call<float>(id::GET_VEHICLE_DOOR_ANGLE_RATIO, a0, a1); }
 inline float GET_VEHICLE_ENGINE_HEALTH(int a0) { return call<float>(id::GET_VEHICLE_ENGINE_HEALTH, a0); }
 inline int GET_VEHICLE_MOD(int a0, int a1) { return call<int>(id::GET_VEHICLE_MOD, a0, a1); }
 inline int GET_VEHICLE_PED_IS_IN(int a0, bool a1) { return call<int>(id::GET_VEHICLE_PED_IS_IN, a0, a1); }
 inline int GET_VEHICLE_WINDOW_TINT(int a0) { return call<int>(id::GET_VEHICLE_WINDOW_TINT, a0); }
 inline bool GET_WATER_HEIGHT(float a0, float a1, float a2, float* a3) { return call<bool>(id::GET_WATER_HEIGHT, a0, a1, a2, a3); }
 inline int GET_WAYPOINT_BLIP_ENUM_ID() { return call<int>(id::GET_WAYPOINT_BLIP_ENUM_ID); }
+inline void GIVE_PED_HELMET(int a0, bool a1, int a2, int a3) { return call<void>(id::GIVE_PED_HELMET, a0, a1, a2, a3); }
 inline void GIVE_WEAPON_TO_PED(int a0, unsigned a1, int a2, bool a3, bool a4) { return call<void>(id::GIVE_WEAPON_TO_PED, a0, a1, a2, a3, a4); }
 inline bool HAS_ANIM_DICT_LOADED(const char* a0) { return call<bool>(id::HAS_ANIM_DICT_LOADED, a0); }
 inline bool HAS_CLIP_SET_LOADED(const char* a0) { return call<bool>(id::HAS_CLIP_SET_LOADED, a0); }
 inline bool HAS_COLLISION_LOADED_AROUND_ENTITY(int a0) { return call<bool>(id::HAS_COLLISION_LOADED_AROUND_ENTITY, a0); }
+inline bool HAS_ENTITY_CLEAR_LOS_TO_ENTITY(int a0, int a1, int a2) { return call<bool>(id::HAS_ENTITY_CLEAR_LOS_TO_ENTITY, a0, a1, a2); }
 inline bool HAS_ENTITY_COLLIDED_WITH_ANYTHING(int a0) { return call<bool>(id::HAS_ENTITY_COLLIDED_WITH_ANYTHING, a0); }
 inline bool HAS_MODEL_LOADED(unsigned a0) { return call<bool>(id::HAS_MODEL_LOADED, a0); }
 inline bool HAS_PED_GOT_WEAPON(int a0, unsigned a1, bool a2) { return call<bool>(id::HAS_PED_GOT_WEAPON, a0, a1, a2); }
 inline bool HAS_WEAPON_ASSET_LOADED(unsigned a0) { return call<bool>(id::HAS_WEAPON_ASSET_LOADED, a0); }
 inline void HIDE_HUD_AND_RADAR_THIS_FRAME() { return call<void>(id::HIDE_HUD_AND_RADAR_THIS_FRAME); }
+inline void HIDE_HUD_COMPONENT_THIS_FRAME(int a0) { return call<void>(id::HIDE_HUD_COMPONENT_THIS_FRAME, a0); }
 inline bool IS_ANY_SPEECH_PLAYING(int a0) { return call<bool>(id::IS_ANY_SPEECH_PLAYING, a0); }
 inline bool IS_CONTROL_PRESSED(int a0, int a1) { return call<bool>(id::IS_CONTROL_PRESSED, a0, a1); }
 inline bool IS_CUTSCENE_PLAYING() { return call<bool>(id::IS_CUTSCENE_PLAYING); }
 inline bool IS_DISABLED_CONTROL_PRESSED(int a0, int a1) { return call<bool>(id::IS_DISABLED_CONTROL_PRESSED, a0, a1); }
 inline bool IS_ENTITY_A_MISSION_ENTITY(int a0) { return call<bool>(id::IS_ENTITY_A_MISSION_ENTITY, a0); }
 inline bool IS_ENTITY_A_PED(int a0) { return call<bool>(id::IS_ENTITY_A_PED, a0); }
+inline bool IS_ENTITY_PLAYING_ANIM(int a0, const char* a1, const char* a2, int a3) { return call<bool>(id::IS_ENTITY_PLAYING_ANIM, a0, a1, a2, a3); }
 inline bool IS_MODEL_A_VEHICLE(unsigned a0) { return call<bool>(id::IS_MODEL_A_VEHICLE, a0); }
 inline bool IS_MODEL_IN_CDIMAGE(unsigned a0) { return call<bool>(id::IS_MODEL_IN_CDIMAGE, a0); }
 inline bool IS_PAUSE_MENU_ACTIVE() { return call<bool>(id::IS_PAUSE_MENU_ACTIVE); }
@@ -389,22 +437,29 @@ inline bool IS_PED_FLEEING(int a0) { return call<bool>(id::IS_PED_FLEEING, a0); 
 inline bool IS_PED_HUMAN(int a0) { return call<bool>(id::IS_PED_HUMAN, a0); }
 inline bool IS_PED_IN_ANY_VEHICLE(int a0, bool a1) { return call<bool>(id::IS_PED_IN_ANY_VEHICLE, a0, a1); }
 inline bool IS_PED_IN_COMBAT(int a0, int a1) { return call<bool>(id::IS_PED_IN_COMBAT, a0, a1); }
+inline bool IS_PED_JUMPING(int a0) { return call<bool>(id::IS_PED_JUMPING, a0); }
 inline bool IS_PED_MALE(int a0) { return call<bool>(id::IS_PED_MALE, a0); }
 inline bool IS_PED_RAGDOLL(int a0) { return call<bool>(id::IS_PED_RAGDOLL, a0); }
 inline bool IS_PED_SHOOTING(int a0) { return call<bool>(id::IS_PED_SHOOTING, a0); }
+inline bool IS_PED_SWIMMING(int a0) { return call<bool>(id::IS_PED_SWIMMING, a0); }
 inline bool IS_PED_USING_ANY_SCENARIO(int a0) { return call<bool>(id::IS_PED_USING_ANY_SCENARIO, a0); }
+inline bool IS_PED_WEARING_HELMET(int a0) { return call<bool>(id::IS_PED_WEARING_HELMET, a0); }
+inline bool IS_PLAYER_BEING_ARRESTED(int a0, bool a1) { return call<bool>(id::IS_PLAYER_BEING_ARRESTED, a0, a1); }
 inline bool IS_PLAYER_DEAD(int a0) { return call<bool>(id::IS_PLAYER_DEAD, a0); }
 inline bool IS_PLAYER_FREE_AIMING(int a0) { return call<bool>(id::IS_PLAYER_FREE_AIMING, a0); }
 inline bool IS_PLAYER_FREE_AIMING_AT_ENTITY(int a0, int a1) { return call<bool>(id::IS_PLAYER_FREE_AIMING_AT_ENTITY, a0, a1); }
 inline bool IS_PLAYER_PLAYING(int a0) { return call<bool>(id::IS_PLAYER_PLAYING, a0); }
 inline bool IS_SCREEN_FADED_OUT() { return call<bool>(id::IS_SCREEN_FADED_OUT); }
+inline bool IS_THIS_MODEL_A_BIKE(unsigned a0) { return call<bool>(id::IS_THIS_MODEL_A_BIKE, a0); }
 inline bool IS_THIS_MODEL_A_CAR(unsigned a0) { return call<bool>(id::IS_THIS_MODEL_A_CAR, a0); }
 inline bool IS_THIS_MODEL_A_HELI(unsigned a0) { return call<bool>(id::IS_THIS_MODEL_A_HELI, a0); }
 inline bool IS_USING_KEYBOARD_AND_MOUSE(int a0) { return call<bool>(id::IS_USING_KEYBOARD_AND_MOUSE, a0); }
+inline bool IS_VEHICLE_A_CONVERTIBLE(int a0, bool a1) { return call<bool>(id::IS_VEHICLE_A_CONVERTIBLE, a0, a1); }
 inline bool IS_VEHICLE_SEAT_FREE(int a0, int a1, bool a2) { return call<bool>(id::IS_VEHICLE_SEAT_FREE, a0, a1, a2); }
 inline bool IS_WAYPOINT_ACTIVE() { return call<bool>(id::IS_WAYPOINT_ACTIVE); }
 inline bool IS_WEAPON_VALID(unsigned a0) { return call<bool>(id::IS_WEAPON_VALID, a0); }
 inline void LOAD_CLOUD_HAT(const char* a0, float a1) { return call<void>(id::LOAD_CLOUD_HAT, a0, a1); }
+inline void LOWER_CONVERTIBLE_ROOF(int a0, bool a1) { return call<void>(id::LOWER_CONVERTIBLE_ROOF, a0, a1); }
 inline void MODIFY_VEHICLE_TOP_SPEED(int a0, float a1) { return call<void>(id::MODIFY_VEHICLE_TOP_SPEED, a0, a1); }
 inline void OVERRIDE_LODSCALE_THIS_FRAME(float a0) { return call<void>(id::OVERRIDE_LODSCALE_THIS_FRAME, a0); }
 inline void PAUSE_CLOCK(bool a0) { return call<void>(id::PAUSE_CLOCK, a0); }
@@ -413,17 +468,21 @@ inline int PLAYER_ID() { return call<int>(id::PLAYER_ID); }
 inline int PLAYER_PED_ID() { return call<int>(id::PLAYER_PED_ID); }
 inline void PLAY_PED_AMBIENT_SPEECH_NATIVE(int a0, const char* a1, const char* a2, int a3) { return call<void>(id::PLAY_PED_AMBIENT_SPEECH_NATIVE, a0, a1, a2, a3); }
 inline void PLAY_SOUND_FRONTEND(int a0, const char* a1, const char* a2, bool a3) { return call<void>(id::PLAY_SOUND_FRONTEND, a0, a1, a2, a3); }
+inline void RAISE_CONVERTIBLE_ROOF(int a0, bool a1) { return call<void>(id::RAISE_CONVERTIBLE_ROOF, a0, a1); }
 inline void REMOVE_ALL_PED_WEAPONS(int a0, bool a1) { return call<void>(id::REMOVE_ALL_PED_WEAPONS, a0, a1); }
+inline void REMOVE_PED_HELMET(int a0, bool a1) { return call<void>(id::REMOVE_PED_HELMET, a0, a1); }
 inline void REQUEST_ANIM_DICT(const char* a0) { return call<void>(id::REQUEST_ANIM_DICT, a0); }
 inline void REQUEST_CLIP_SET(const char* a0) { return call<void>(id::REQUEST_CLIP_SET, a0); }
 inline void REQUEST_COLLISION_AT_COORD(float a0, float a1, float a2) { return call<void>(id::REQUEST_COLLISION_AT_COORD, a0, a1, a2); }
 inline void REQUEST_MODEL(unsigned a0) { return call<void>(id::REQUEST_MODEL, a0); }
 inline void REQUEST_WEAPON_ASSET(unsigned a0, int a1, int a2) { return call<void>(id::REQUEST_WEAPON_ASSET, a0, a1, a2); }
 inline void RESET_PED_MOVEMENT_CLIPSET(int a0, float a1) { return call<void>(id::RESET_PED_MOVEMENT_CLIPSET, a0, a1); }
+inline void RESET_PED_STRAFE_CLIPSET(int a0) { return call<void>(id::RESET_PED_STRAFE_CLIPSET, a0); }
 inline void RESET_PLAYER_STAMINA(int a0) { return call<void>(id::RESET_PLAYER_STAMINA, a0); }
 inline void SET_BIGMAP_ACTIVE(bool a0, bool a1) { return call<void>(id::SET_BIGMAP_ACTIVE, a0, a1); }
 inline void SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(int a0, bool a1) { return call<void>(id::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS, a0, a1); }
 inline void SET_CLOCK_TIME(int a0, int a1, int a2) { return call<void>(id::SET_CLOCK_TIME, a0, a1, a2); }
+inline void SET_CURRENT_PED_WEAPON(int a0, unsigned a1, bool a2) { return call<void>(id::SET_CURRENT_PED_WEAPON, a0, a1, a2); }
 inline void SET_DRIVER_ABILITY(int a0, float a1) { return call<void>(id::SET_DRIVER_ABILITY, a0, a1); }
 inline void SET_DRIVER_AGGRESSIVENESS(int a0, float a1) { return call<void>(id::SET_DRIVER_AGGRESSIVENESS, a0, a1); }
 inline void SET_ENTITY_AS_MISSION_ENTITY(int a0, bool a1, bool a2) { return call<void>(id::SET_ENTITY_AS_MISSION_ENTITY, a0, a1, a2); }
@@ -471,10 +530,13 @@ inline void SET_PED_NEVER_LEAVES_GROUP(int a0, bool a1) { return call<void>(id::
 inline void SET_PED_PROP_INDEX(int a0, int a1, int a2, int a3, bool a4, int a5) { return call<void>(id::SET_PED_PROP_INDEX, a0, a1, a2, a3, a4, a5); }
 inline void SET_PED_RANDOM_COMPONENT_VARIATION(int a0, int a1) { return call<void>(id::SET_PED_RANDOM_COMPONENT_VARIATION, a0, a1); }
 inline void SET_PED_RELATIONSHIP_GROUP_HASH(int a0, unsigned a1) { return call<void>(id::SET_PED_RELATIONSHIP_GROUP_HASH, a0, a1); }
+inline void SET_PED_STRAFE_CLIPSET(int a0, const char* a1) { return call<void>(id::SET_PED_STRAFE_CLIPSET, a0, a1); }
 inline bool SET_PED_TO_RAGDOLL(int a0, int a1, int a2, int a3, bool a4, bool a5, bool a6) { return call<bool>(id::SET_PED_TO_RAGDOLL, a0, a1, a2, a3, a4, a5, a6); }
 inline void SET_PLAYER_INVINCIBLE(int a0, bool a1) { return call<void>(id::SET_PLAYER_INVINCIBLE, a0, a1); }
 inline void SET_PLAYER_MELEE_WEAPON_DAMAGE_MODIFIER(int a0, float a1, bool a2) { return call<void>(id::SET_PLAYER_MELEE_WEAPON_DAMAGE_MODIFIER, a0, a1, a2); }
 inline void SET_PLAYER_MODEL(int a0, unsigned a1) { return call<void>(id::SET_PLAYER_MODEL, a0, a1); }
+inline void SET_PLAYER_NOISE_MULTIPLIER(int a0, float a1) { return call<void>(id::SET_PLAYER_NOISE_MULTIPLIER, a0, a1); }
+inline void SET_PLAYER_WANTED_CENTRE_POSITION(int a0, float a1, float a2, float a3) { return call<void>(id::SET_PLAYER_WANTED_CENTRE_POSITION, a0, a1, a2, a3); }
 inline void SET_PLAYER_WANTED_LEVEL(int a0, int a1, bool a2) { return call<void>(id::SET_PLAYER_WANTED_LEVEL, a0, a1, a2); }
 inline void SET_PLAYER_WANTED_LEVEL_NOW(int a0, bool a1) { return call<void>(id::SET_PLAYER_WANTED_LEVEL_NOW, a0, a1); }
 inline void SET_PLAYER_WEAPON_DAMAGE_MODIFIER(int a0, float a1) { return call<void>(id::SET_PLAYER_WEAPON_DAMAGE_MODIFIER, a0, a1); }
@@ -505,11 +567,14 @@ inline void SET_VEHICLE_DIRT_LEVEL(int a0, float a1) { return call<void>(id::SET
 inline void SET_VEHICLE_DOORS_SHUT(int a0, bool a1) { return call<void>(id::SET_VEHICLE_DOORS_SHUT, a0, a1); }
 inline void SET_VEHICLE_DOOR_BROKEN(int a0, int a1, bool a2) { return call<void>(id::SET_VEHICLE_DOOR_BROKEN, a0, a1, a2); }
 inline void SET_VEHICLE_DOOR_OPEN(int a0, int a1, bool a2, bool a3) { return call<void>(id::SET_VEHICLE_DOOR_OPEN, a0, a1, a2, a3); }
+inline void SET_VEHICLE_DOOR_SHUT(int a0, int a1, bool a2) { return call<void>(id::SET_VEHICLE_DOOR_SHUT, a0, a1, a2); }
 inline void SET_VEHICLE_ENGINE_HEALTH(int a0, float a1) { return call<void>(id::SET_VEHICLE_ENGINE_HEALTH, a0, a1); }
 inline void SET_VEHICLE_ENGINE_ON(int a0, bool a1, bool a2, bool a3) { return call<void>(id::SET_VEHICLE_ENGINE_ON, a0, a1, a2, a3); }
 inline void SET_VEHICLE_FIXED(int a0) { return call<void>(id::SET_VEHICLE_FIXED, a0); }
 inline void SET_VEHICLE_FORWARD_SPEED(int a0, float a1) { return call<void>(id::SET_VEHICLE_FORWARD_SPEED, a0, a1); }
 inline void SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER(int a0, bool a1) { return call<void>(id::SET_VEHICLE_HAS_BEEN_OWNED_BY_PLAYER, a0, a1); }
+inline void SET_VEHICLE_INDICATOR_LIGHTS(int a0, int a1, bool a2) { return call<void>(id::SET_VEHICLE_INDICATOR_LIGHTS, a0, a1, a2); }
+inline void SET_VEHICLE_LIGHTS(int a0, int a1) { return call<void>(id::SET_VEHICLE_LIGHTS, a0, a1); }
 inline void SET_VEHICLE_MOD(int a0, int a1, int a2, bool a3) { return call<void>(id::SET_VEHICLE_MOD, a0, a1, a2, a3); }
 inline void SET_VEHICLE_MOD_KIT(int a0, int a1) { return call<void>(id::SET_VEHICLE_MOD_KIT, a0, a1); }
 inline void SET_VEHICLE_NUMBER_PLATE_TEXT(int a0, const char* a1) { return call<void>(id::SET_VEHICLE_NUMBER_PLATE_TEXT, a0, a1); }
@@ -544,6 +609,7 @@ inline void TASK_LOOK_AT_ENTITY(int a0, int a1, int a2, int a3, int a4) { return
 inline void TASK_PLAY_ANIM(int a0, const char* a1, const char* a2, float a3, float a4, int a5, int a6, float a7, bool a8, bool a9, bool a10) { return call<void>(id::TASK_PLAY_ANIM, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10); }
 inline void TASK_SMART_FLEE_COORD(int a0, float a1, float a2, float a3, float a4, int a5, bool a6, bool a7) { return call<void>(id::TASK_SMART_FLEE_COORD, a0, a1, a2, a3, a4, a5, a6, a7); }
 inline void TASK_SMART_FLEE_PED(int a0, int a1, float a2, int a3, bool a4, bool a5) { return call<void>(id::TASK_SMART_FLEE_PED, a0, a1, a2, a3, a4, a5); }
+inline void TASK_STAND_STILL(int a0, int a1) { return call<void>(id::TASK_STAND_STILL, a0, a1); }
 inline void TASK_START_SCENARIO_IN_PLACE(int a0, const char* a1, int a2, bool a3) { return call<void>(id::TASK_START_SCENARIO_IN_PLACE, a0, a1, a2, a3); }
 inline void TASK_TURN_PED_TO_FACE_COORD(int a0, float a1, float a2, float a3, int a4) { return call<void>(id::TASK_TURN_PED_TO_FACE_COORD, a0, a1, a2, a3, a4); }
 inline void TASK_TURN_PED_TO_FACE_ENTITY(int a0, int a1, int a2) { return call<void>(id::TASK_TURN_PED_TO_FACE_ENTITY, a0, a1, a2); }
@@ -551,5 +617,7 @@ inline void TASK_VEHICLE_DRIVE_TO_COORD_LONGRANGE(int a0, int a1, float a2, floa
 inline void TASK_VEHICLE_DRIVE_WANDER(int a0, int a1, float a2, int a3) { return call<void>(id::TASK_VEHICLE_DRIVE_WANDER, a0, a1, a2, a3); }
 inline void TASK_WANDER_STANDARD(int a0, float a1, int a2) { return call<void>(id::TASK_WANDER_STANDARD, a0, a1, a2); }
 inline void TOGGLE_VEHICLE_MOD(int a0, int a1, bool a2) { return call<void>(id::TOGGLE_VEHICLE_MOD, a0, a1, a2); }
+inline bool TRIGGER_SCREENBLUR_FADE_IN(float a0) { return call<bool>(id::TRIGGER_SCREENBLUR_FADE_IN, a0); }
+inline bool TRIGGER_SCREENBLUR_FADE_OUT(float a0) { return call<bool>(id::TRIGGER_SCREENBLUR_FADE_OUT, a0); }
 inline void UNLOAD_ALL_CLOUD_HATS() { return call<void>(id::UNLOAD_ALL_CLOUD_HATS); }
 }

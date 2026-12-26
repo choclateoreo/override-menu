@@ -61,6 +61,7 @@ Page &mainPage() {
             link("People", "Street fights, zombies, bodyguards, pets.", &peoplePage()),
             link("World", "Weather, time, disasters, traffic.", &worldPage()),
             link("Teleport", "Your marker, famous places, your own spots.", &teleportPage()),
+            link("GTA 6 mode", "The wheel, trunk, six stars, talking to people, fuel.", &sixPage()),
             link("Build", "Ramps, loops and giant balls.", &buildPage()),
             link("Search everything", "Find any feature or car by name. Needs a keyboard.", &everythingPage()),
             action(chaosLeft() ? "STOP THE CHAOS" : "CHAOS", chaosLeft() ? "Puts everything back to normal." : "Pure nonsense. You can't die while it runs.", chaosToggle),
@@ -70,8 +71,8 @@ Page &mainPage() {
                 settingsSave(); cheatsOff(); toast("Everything is off.");
             }),
         };
-        page.items[8].danger = true;
-        if (extra) page.items.insert(page.items.begin() + 7, link(extra->label, extra->hint, &extra->page()));
+        page.items[9].danger = true;
+        if (extra) page.items.insert(page.items.begin() + 8, link(extra->label, extra->hint, &extra->page()));
         if (const auto found = updateReady(); !found.empty())
             page.items.insert(page.items.begin(), action("New version ready: " + found, "Close GTA and it installs by itself.", [] { toast("Close GTA and it installs by itself."); }));
     };
@@ -79,7 +80,7 @@ Page &mainPage() {
 }
 
 void scriptMain() {
-    playerPage(); carPage(); gunPage(); teleportPage(); worldPage(); peoplePage(); buildPage();   // loads the saved settings
+    playerPage(); carPage(); gunPage(); teleportPage(); worldPage(); peoplePage(); buildPage(); sixPage();   // loads the saved settings
     if (extra) extra->page();
     while (g::IS_SCREEN_FADED_OUT()) scriptWait(100);
     checkForUpdate();
