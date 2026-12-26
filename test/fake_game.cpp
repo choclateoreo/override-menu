@@ -1,5 +1,5 @@
 // A pretend GTA: runs the real menu code, presses every button, and records what gets drawn.
-// Usage: test.exe crawl | chaos | slow | fight | tricks | screens <folder>
+// Usage: test.exe crawl | chaos | slow | switch | fight | tricks | screens <folder>
 #define NOMINMAX
 #include <windows.h>
 #include <cstdio>
@@ -14,6 +14,7 @@ void scriptMain();
 static unsigned long long clockMs = 1000, hash_, answer[8], args[32];
 static int argc_, nextEntity = 1000, frames, calls, fails, inCar, stars, gravity, modelPolls;
 static float timeScale = 1, carSpeed = 10, lod; static int tcIndex = -1, tcSets, frameMs = 16; static bool clouds;
+static std::set<int> blocked, blockedNow;
 static std::map<int, unsigned> team; static std::map<int, int> fights; static unsigned playerModel = joaat("player_zero"), firstModel = playerModel;
 static bool dead, padControls[400], shooting, noList, frozen, solid = true; static float camYaw, myX = 10, myY = 20, myZ = 30; static int aimed, explosions, rocketsFired;
 static bool keys[256], padMode, padKeys[400], modelsNeverLoad, missionOn, invincible, haveMarker = true;
@@ -34,7 +35,7 @@ bool allowOnlineCars() { global_ = 1; return true; }
 void scriptRegister(HINSTANCE__ *, void (*)()) {}
 void scriptUnregister(HINSTANCE__ *) {}
 unsigned long long *getGlobalPtr(int) { return nullptr; }
-void scriptWait(unsigned long ms) { clockMs += ms ? ms : frameMs; ++frames; lastDrawn.swap(drawn); drawn.clear(); SwitchToFiber(mainFiber); }
+void scriptWait(unsigned long ms) { clockMs += ms ? ms : frameMs; ++frames; blocked.swap(blockedNow); blockedNow.clear(); lastDrawn.swap(drawn); drawn.clear(); SwitchToFiber(mainFiber); }
 int worldGetAllPeds(int *o, int n) { int c = 0; if (noList) return 0; o[c++] = 1; for (int e = 100; e < 130 && c < n; ++e) o[c++] = e; return c; }
 int worldGetAllVehicles(int *o, int n) { int c = 0; for (int e = 200; e < 230 && c < n; ++e) o[c++] = e; return c; }
 
@@ -52,6 +53,8 @@ unsigned long long *nativeCall() {
     const int a0 = static_cast<int>(args[0]);
     char line[512];
     switch (hash_) {
+    case id::DISABLE_CONTROL_ACTION: if (a0 == 0) blockedNow.insert(static_cast<int>(args[1])); break;
+    case id::DISABLE_ALL_CONTROL_ACTIONS: for (int c = 0; c < 360; ++c) blockedNow.insert(c); break;
     case id::PLAYER_PED_ID: ret(1); break;
     case id::IS_USING_KEYBOARD_AND_MOUSE: ret(padMode ? 0 : 1); break;
     case id::IS_DISABLED_CONTROL_PRESSED: ret(padKeys[args[1]] || (a0 == 0 && padControls[args[1]]) ? 1 : 0); break;
@@ -193,6 +196,17 @@ int main(int argc, char **argv) {
         chaosToggle(); run(300); missionOn = true; run(3); check(!chaosLeft() && entities.empty(), "a mission stops chaos");
         chaosToggle(); check(!chaosLeft(), "no chaos during a mission"); missionOn = false;
         chaosToggle(); run(200); chaosToggle(); run(2); check(!chaosLeft() && entities.empty(), "pressing again stops it");
+    } else if (mode == "switch") {
+        const int ALT = VK_MENU, WHEEL = 19, MICHAEL = 166;
+        run(5); check(!blocked.count(WHEEL), "keyboard: Alt is free with the menu closed"); check(blocked.count(MICHAEL), "F5 alone belongs to the menu");
+        keys[ALT] = true; run(3); check(blocked.empty(), "nothing is blocked while Alt is held");
+        tap(VK_F5); check(!menuOpen() && !blocked.count(MICHAEL), "Alt+F5 picks Michael, not the menu"); keys[ALT] = false; run(3); check(!menuOpen(), "and letting go doesn't open it");
+        tap(VK_F5); run(3); check(menuOpen() && !blocked.count(WHEEL), "Alt isn't blocked by an open menu"); keys[ALT] = true; run(3); check(!menuOpen() && blocked.empty(), "Alt closes the menu"); keys[ALT] = false; run(2);
+        tap(VK_F5); enter(mainPage(), "Search everything"); keys[ALT] = true; run(3); check(!menuOpen() && blocked.empty(), "even while typing"); keys[ALT] = false; run(2);
+        padMode = true; run(5); check(blocked.empty(), "controller: nothing is blocked with the menu closed");
+        padKeys[206] = padKeys[190] = true; run(2); padKeys[206] = padKeys[190] = false; run(3); check(menuOpen() && blocked.count(WHEEL), "D-pad down moves the menu while it's open");
+        padKeys[202] = true; run(2); padKeys[202] = false; run(3); check(!menuOpen() && blocked.empty(), "and switches characters again once it's closed"); padMode = false;
+        tap(VK_F5); enter(enter(mainPage(), "Player"), "Turn into someone else"); enter(becomePage(), "Cat"); check(playerModel != firstModel, "you're a cat"); while (menuOpen()) tap(VK_BACK); padControls[WHEEL] = true; run(20); check(playerModel == firstModel, "you turn back before switching"); padControls[WHEEL] = false;
     } else if (mode == "fight") {
         const auto teams = [] { std::map<unsigned, int> n; for (int e = 100; e < 130; ++e) if (team.count(e)) ++n[team[e]]; return n; };
         tap(VK_F5); Page &p = enter(mainPage(), "People");

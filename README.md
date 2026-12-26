@@ -27,7 +27,7 @@ Windows may say "Windows protected your PC", because the file isn't signed. Clic
 
 ## If something breaks
 - Nothing happens on F5: look at `ScriptHookV-CE.log` in the game folder. After a GTA update the menu stops loading until it's updated too.
-- F5 normally switches to Michael. Hold Alt to switch characters instead.
+- **Switching characters:** close the menu, then hold Alt, or D-pad down on a controller. On a keyboard, Alt closes the menu for you. The game itself won't let you switch on a mission or with wanted stars. F5 alone opens the menu instead of switching to Michael.
 - An online car vanishes: `OnlineCarSwitch=-1` in `Override.ini` (game folder) means the menu couldn't find the game's switch for them.
 - A save is broken: copy your files from `Documents\OVERRIDE save backups` to `Documents\Rockstar Games\GTAV Enhanced\Profiles`.
 

@@ -90,7 +90,7 @@ static void turnInto(const Who &w) {
 static void bodyWatch() {
     if (!turned || changing) return;
     if (g::GET_ENTITY_MODEL(me()) != static_cast<int>(turned)) turned = 0;           // switched character
-    else if (g::IS_PLAYER_DEAD(g::PLAYER_ID()) || g::GET_MISSION_FLAG()) beMyself(); // the game hangs if a stranger dies or starts a mission
+    else if (g::IS_PLAYER_DEAD(g::PLAYER_ID()) || g::GET_MISSION_FLAG() || (!menuOpen() && holding(19))) beMyself(); // the game hangs if a stranger dies, starts a mission or switches character
 }
 
 // --- walks ---

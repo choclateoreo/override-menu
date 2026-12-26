@@ -43,6 +43,7 @@ bool pulse(Held &h, bool held) {
 }
 bool pressed(Held &h, bool held) { const bool first = held && !h.down; h.down = held; return first; }
 bool usingPad() { return !g::IS_USING_KEYBOARD_AND_MOUSE(2); }
+bool switching() { return !usingPad() && keyDown(0x12); }   // Alt: the game's character switch, which always comes first
 bool pad(int control) { return g::IS_CONTROL_PRESSED(2, control) || g::IS_DISABLED_CONTROL_PRESSED(2, control); }
 void sound(const char *name) { g::PLAY_SOUND_FRONTEND(-1, name, "HUD_FRONTEND_DEFAULT_SOUNDSET", false); }
 
@@ -97,14 +98,15 @@ void goBack() { sound("BACK"); show(page->parent); }
 
 // Stops the game reacting to the buttons that are driving the menu.
 void quietControls() {
-    g::DISABLE_CONTROL_ACTION(0, 166, true);   // F5 is also "switch to Michael"
+    if (switching()) return;
+    if (!usingPad()) g::DISABLE_CONTROL_ACTION(0, 166, true);   // F5 alone would also switch to Michael
     if (!page) {
         if (usingPad() && pad(206)) for (int c : {47, 51, 52, 74}) g::DISABLE_CONTROL_ACTION(0, c, true);
         return;
     }
     if (page->typing && !usingPad()) { g::DISABLE_ALL_CONTROL_ACTIONS(0); g::DISABLE_ALL_CONTROL_ACTIONS(2); return; }
-    for (int c : {18, 19, 20, 27, 42, 43, 74, 85, 172, 173, 174, 175, 176, 177, 199, 200}) g::DISABLE_CONTROL_ACTION(0, c, true);
-    if (usingPad()) for (int c : {21, 45, 47, 51, 52, 80, 140, 263}) g::DISABLE_CONTROL_ACTION(0, c, true);
+    for (int c : {18, 20, 27, 42, 43, 74, 85, 172, 173, 174, 175, 176, 177, 199, 200}) g::DISABLE_CONTROL_ACTION(0, c, true);
+    if (usingPad()) for (int c : {19, 21, 45, 47, 51, 52, 80, 140, 263}) g::DISABLE_CONTROL_ACTION(0, c, true);
 }
 } // namespace
 
@@ -132,7 +134,9 @@ void toast(const std::string &text) {
 void menuInput() {
     if (g::IS_PAUSE_MENU_ACTIVE()) return;
     const bool onPad = usingPad();
-    if (pressed(openKey, keyDown(0x74) || (onPad && pad(206) && pad(190)))) {
+    const bool toggled = pressed(openKey, keyDown(0x74) || (onPad && pad(206) && pad(190)));
+    if (switching()) { if (page) show(nullptr); return; }
+    if (toggled) {
         for (Held *h : {&up, &down, &left, &right, &enter, &back}) { h->down = true; h->since = nowMs(); h->next = h->since + 500; }
         sound(page ? "BACK" : "SELECT");
         return show(page ? nullptr : &mainPage());

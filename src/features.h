@@ -3,7 +3,7 @@
 #include "menu.h"
 Page &mainPage();
 Page &playerPage(); Page &carPage(); Page &gunPage(); Page &teleportPage(); Page &worldPage();
-Page &peoplePage(); Page &buildPage(); Page &movesPage();
+Page &peoplePage(); Page &buildPage(); Page &movesPage(); Page &becomePage();
 void bodyItems(Page &player); void garageItems(Page &cars);   // add their rows to those pages
 void playerTick(); void carTick(); void gunTick(); void worldTick(); void chaosTick(); void peopleTick(); void bodyTick(); void garageTick();
 
