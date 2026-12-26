@@ -245,7 +245,7 @@ static void wait() {                           // food, the crate and the stylis
     } else if (kind == CRATE && ask(Key::E, "Open the crate")) {
         for (const char *gun : {"weapon_carbinerifle", "weapon_pumpshotgun", "weapon_smg"}) g::GIVE_WEAPON_TO_PED(me(), joaat(gun), 200, false, false);
         stuff.drop(crate); crate = 0;
-        leave("A rifle, a shotgun and an SMG. All yours.");
+        leave(oneLongGun() ? "A rifle, a shotgun and an SMG. What you can't carry is in your trunk." : "A rifle, a shotgun and an SMG. All yours.");
     } else if (kind == STYLIST) {
         const bool next = ask(Key::E, "Try another look"), done = ask(Key::R, "Keep this one");
         if (next) {

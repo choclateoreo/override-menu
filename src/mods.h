@@ -14,6 +14,8 @@ extern const Mod jobsMod, racesMod, heistsMod, copsMod, empireMod, gamesMod, pow
 void modsLoad(); void modsTick();
 void modLinks(Page &page, In where);           // adds the rows for that page
 bool sixIsOn();
+bool oneLongGun();                             // the wheel is on, so one long gun is on your back and the rest wait in your trunk
+extern bool wearingBag;                        // the loot bag is on your back
 void sixGroups(Page &page);                    // the GTA 6 mode page: its pages in four groups
 std::string howFar(float meters);              // "250 feet", "1.3 miles"
 float pace();                                  // "How much happens": 2 calm, 1 normal, 0.5 busy. Multiply the wait between things that happen by themselves
@@ -43,6 +45,7 @@ struct Stuff {
     int ped(const char *model, Vec3 at, float heading = 0, int type = 26);       // 0 when it can't. May take a moment (frames keep running), so check your state after
     int car(const char *model, Vec3 at, float heading = 0);
     int prop(const char *model, Vec3 at, bool frozen = true);
+    int prop(unsigned model, Vec3 at, bool frozen = true);
     int blip(Vec3 at, int sprite, int colour, const char *name, bool route = false);
     int blipOn(int entity, int sprite, int colour, const char *name);
     void drop(int entity);                     // delete this one now

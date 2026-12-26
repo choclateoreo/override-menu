@@ -139,8 +139,8 @@ int Stuff::car(const char *model, Vec3 at, float heading) {
     if (e) g::SET_VEHICLE_ON_GROUND_PROPERLY(e, 5.0f);
     return e;
 }
-int Stuff::prop(const char *model, Vec3 at, bool frozen) {
-    const unsigned m = joaat(model);
+int Stuff::prop(const char *model, Vec3 at, bool frozen) { return prop(joaat(model), at, frozen); }
+int Stuff::prop(unsigned m, Vec3 at, bool frozen) {
     if (!loadModel(m)) return 0;
     const int e = made(*this, g::CREATE_OBJECT(m, at.x, at.y, at.z, false, false, false));
     g::SET_MODEL_AS_NO_LONGER_NEEDED(m);

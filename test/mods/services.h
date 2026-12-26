@@ -26,7 +26,7 @@
         call("Taxi ride"); missionOn = true; run(10); check(entities.empty() && blipsMade.empty(), "mission clears it");
         missionOn = false; run(10);
         fakes[id::GET_ENTITY_COORDS] = [] { ret(static_cast<int>(args[0]) == 1 ? vec(myX, myY, myZ) : vec(myX + 3, myY, myZ)); };
-        cash_ = 9000; call("Gun crate"); run(60); tap('E'); run(5); check(cash_ == 4000 && lastToast.find("All yours") != std::string::npos, "crate opens");
+        cash_ = 9000; call("Gun crate"); run(60); tap('E'); run(5); check(cash_ == 4000 && lastToast.find("an SMG") != std::string::npos, "crate opens");
         run(1200); check(entities.empty() && blipsMade.empty(), "van leaves after the crate");
         cash_ = 9000; inCar = 900; fakes[id::DOES_ENTITY_EXIST] = [] { ret(1); }; call("Mechanic"); run(1900);
         inCar = 0; run(1200); check(entities.empty() && blipsMade.empty(), "mechanic leaves");

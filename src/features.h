@@ -1,7 +1,7 @@
 #pragma once
 #include "hook.h"
 #include "menu.h"
-constexpr const char *VERSION = "2.2.1";       // the same as in switch/Switch.cs
+constexpr const char *VERSION = "2.3.0";       // the same as in switch/Switch.cs
 double exactMs();                              // for timing the menu itself
 void checkForUpdate();                         // gets a newer version ready while you play
 std::string updateReady();                     // its number, or empty

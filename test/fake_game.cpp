@@ -15,7 +15,7 @@
 void scriptMain();
 
 static unsigned long long clockMs = 1000, hash_, answer[8], args[32];
-static int argc_, nextEntity = 1000, frames, calls, fails, inCar, stars, gravity, modelPolls;
+static int argc_, nextEntity = 1000, frames, calls, fails, inCar, stars, gravity; static std::map<unsigned, int> modelPolls;
 static int zoomedOn; static float mySpeed, timeScale = 1, carSpeed = 10, lod; static int tcIndex = -1, tcSets, frameMs = 16; static bool clouds;
 static std::set<int> blocked, blockedNow;
 static std::map<int, unsigned> team; static std::map<int, int> fights; static unsigned playerModel = joaat("player_zero"), firstModel = playerModel;
@@ -80,13 +80,14 @@ unsigned long long *nativeCall() {
     case id::GET_RANDOM_INT_IN_RANGE: { const int lo = a0, hi = static_cast<int>(args[1]); if (hi <= lo) { ++fails; puts("FAIL empty dice"); ret(lo); } else ret(lo + rand() % (hi - lo)); break; }
     case id::DOES_ENTITY_EXIST: ret(exists(a0) ? 1 : 0); break;
     case id::IS_MODEL_IN_CDIMAGE: case id::IS_MODEL_A_VEHICLE: case id::IS_WEAPON_VALID: case id::IS_PED_HUMAN: case id::IS_PLAYER_PLAYING: ret(1); break;
-    case id::HAS_MODEL_LOADED: ret(modelsNeverLoad ? 0 : ++modelPolls % 3 == 0); break;
+    case id::HAS_MODEL_LOADED: ret(modelsNeverLoad ? 0 : ++modelPolls[static_cast<unsigned>(args[0])] >= 3); break;      // ready on the third look, until it is let go
+    case id::SET_MODEL_AS_NO_LONGER_NEEDED: modelPolls.erase(static_cast<unsigned>(args[0])); break;
     case id::ADD_BLIP_FOR_COORD: case id::ADD_BLIP_FOR_ENTITY: blipsMade.insert(++nextEntity); ret(nextEntity); break;
     case id::DOES_BLIP_EXIST: ret(blipsMade.count(a0) ? 1 : 0); break;
     case id::REMOVE_BLIP: { int *b = reinterpret_cast<int *>(args[0]); if (!blipsMade.erase(*b)) { ++fails; puts("FAIL removed a blip we didn't make"); } *b = 0; break; }
     case id::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING: *reinterpret_cast<Vec3 *>(args[3]) = vec(f(0), f(1), 30); *reinterpret_cast<float *>(args[4]) = 90; ret(1); break;
     case id::CREATE_VEHICLE: case id::CREATE_PED: case id::CREATE_OBJECT: case id::CREATE_RANDOM_PED: entities.insert(++nextEntity); ret(nextEntity); break;
-    case id::DELETE_ENTITY: { int *e = reinterpret_cast<int *>(args[0]); need(*e, "delete"); if (*e < 1000) { ++fails; puts("FAIL deleted something we didn't make"); } entities.erase(*e); if (inCar == *e) inCar = 0; *e = 0; break; }
+    case id::DELETE_ENTITY: { int *e = reinterpret_cast<int *>(args[0]); need(*e, "delete"); if (*e < 1000) { ++fails; puts("FAIL deleted something we didn't make"); } entities.erase(*e); taken.erase(*e); if (inCar == *e) inCar = 0; *e = 0; break; }
     case id::SET_ENTITY_AS_NO_LONGER_NEEDED: case id::SET_PED_AS_NO_LONGER_NEEDED: { int *e = reinterpret_cast<int *>(args[0]); entities.erase(*e); taken.erase(*e); *e = 0; break; }
     case id::SET_PED_INTO_VEHICLE: need(static_cast<int>(args[1]), "sit"); if (a0 == 1) inCar = static_cast<int>(args[1]); break;
     case id::IS_PED_IN_ANY_VEHICLE: ret(a0 == 1 && inCar ? 1 : 0); break;
@@ -130,6 +131,8 @@ unsigned long long *nativeCall() {
     case id::IS_PED_DEAD_OR_DYING: ret(corpse && a0 == 105 ? 1 : 0); break;
     case id::IS_PLAYER_FREE_AIMING_AT_ENTITY: ret(aimed == static_cast<int>(args[1]) ? 1 : 0); break;
     case id::IS_PED_ARMED: ret(args[1] == 4 ? inHand != joaat("weapon_unarmed") : 1); break;
+    case id::IS_MODEL_VALID: ret(1); break;
+    case id::GET_WEAPONTYPE_MODEL: case id::GET_WEAPON_COMPONENT_TYPE_MODEL: ret(static_cast<int>(args[0])); break;
     case id::HAS_PED_GOT_WEAPON: ret(owned.count(static_cast<unsigned>(args[1])) ? 1 : 0); break;
     case id::GET_SELECTED_PED_WEAPON: ret(inHand); break;
     case id::SET_CURRENT_PED_WEAPON: inHand = static_cast<unsigned>(args[1]); break;
@@ -358,12 +361,23 @@ int main(int argc, char **argv) {
         check(blocked.count(37) && lastDrawn.empty(), "on: our wheel replaces it, and nothing is drawn yet");
         wheel_(0, 0); check(shows("WEAPONS") && shows("ITEMS") && !shows("VEHICLE") && blur == 1, "holding Tab opens the wheel"); printf("COST wheel: %d rectangles, %d texts\n", count('R'), count('T')); check(count('R') < 260, "and it stays light");
         const auto pictured = [](const char *n) { return std::any_of(lastDrawn.begin(), lastDrawn.end(), [&](const std::string &l) { return l[0] == 'S' && l.find(n) != std::string::npos; }); };
-        check(pictured("weapon_unarmed") && pictured("weapon_knife") && pictured("weapon_thrown_grenade") && count('S') == 7, "every gun on the wheel has its picture"); noPictures = true; run(2); check(!count('S') && shows("KNIFE"), "and its name while they load"); noPictures = false; run(2);
+        check(pictured("weapon_unarmed") && pictured("weapon_knife") && pictured("weapon_thrown_grenade") && count('S') == 6, "every gun on the wheel has its picture"); noPictures = true; run(2); check(!count('S') && shows("KNIFE"), "and its name while they load"); noPictures = false; run(2);
         stickY = -1; run(6); stickY = 0; drop(); check(inHand != FIST_ && blur == 0, "pointing up and letting go takes that gun"); wheel_(1, 0); check(exact("UNARMED") && exact("SIDEARM"), "the middle says what it is"); drop(); check(inHand == FIST_, "right is empty hands");
-        std::set<unsigned> scrolled; for (int i = 0; i < 7; ++i) { padControls[14] = true; run(2); padControls[14] = false; run(2); scrolled.insert(inHand); } check(scrolled.size() == 7, "the scroll wheel goes through 6 guns and empty hands, not all 8");
+        std::set<unsigned> scrolled; for (int i = 0; i < 7; ++i) { padControls[14] = true; run(2); padControls[14] = false; run(2); scrolled.insert(inHand); } check(scrolled.size() == 6, "the scroll wheel goes through 5 guns and empty hands, not all 8");
         inHand = FIST_; wheel_(0.7f, 0.7f); check(shows("Stand at your car"), "the trunk needs your car"); drop(); check(!menuOpen(), "so it stays shut");
         const Vec3 car_ = vec(10.0f + 203 % 7, 20 - 2.8f, 30); myX = car_.x; myY = car_.y; run(3); wheel_(0.7f, 0.7f); drop(); check(menuOpen() && lastDrawn.size() > 3, "at the trunk it opens"); tap(VK_RETURN); check(inHand != FIST_, "and you can swap a gun"); while (menuOpen()) tap(VK_BACK);
-        inHand = RPG; run(40); { std::set<unsigned> now_; for (int i = 0; i < 7; ++i) { padControls[14] = true; run(2); padControls[14] = false; run(2); now_.insert(inHand); } check(now_.count(RPG) && now_.size() == 7, "a gun you pick up takes a slot"); }
+        {   // one long gun, and only the trunk gives you another
+            const std::set<unsigned> LONGS = {joaat("weapon_carbinerifle"), joaat("weapon_smg"), RPG};
+            const auto around = [&] { std::set<unsigned> now_; for (int i = 0; i < 8; ++i) { padControls[14] = true; run(2); padControls[14] = false; run(2); if (LONGS.count(inHand)) now_.insert(inHand); } return now_; };
+            const auto old = around(); check(old.size() == 1, "one long gun on you");
+            const unsigned mine_ = *old.begin(), other = mine_ == RPG ? joaat("weapon_smg") : RPG;
+            inHand = FIST_; run(60); check(entities.size() == 2 && attached, "it hangs on your back"); inHand = mine_; run(40); check(entities.empty(), "and comes off it when you hold it");
+            inHand = other; run(40); check(inHand == mine_ && lastToast.find("in your trunk") != std::string::npos, "another long gun goes in the trunk"); check(around() == old, "and never on the wheel");
+            inHand = FIST_; run(40); inCar = 200; run(20); check(entities.empty(), "no gun on your back in a car"); inHand = other; run(40); check(!LONGS.count(inHand), "or a second one in your hands"); inCar = 0; inHand = FIST_; run(40);
+            myX = car_.x; myY = car_.y; run(3); wheel_(0.7f, 0.7f); drop(); check(menuOpen(), "the trunk opens again"); for (int i = 0; i < 9 && !LONGS.count(inHand); ++i) { tap(VK_RETURN); tap(VK_DOWN); }
+            while (menuOpen()) tap(VK_BACK); const unsigned took = inHand; check(LONGS.count(took) && took != mine_, "the trunk swaps it"); check(around() == std::set<unsigned>{took}, "and the old one stays there"); inHand = FIST_; run(40);
+            const auto had = owned; for (unsigned w : LONGS) owned.erase(w); run(60); check(entities.empty() && around().empty(), "no long guns, empty back"); owned = had; run(60); check(around().size() == 1, "given them all, you carry one at random"); inHand = FIST_; run(20);
+        }
         inHand = FIST_; wheel_(0, -1, 1); check(exact("PAINKILLERS") && exact("3"), "E goes to items"); drop(); wheel_(0, -1, 1); check(exact("2"), "using one uses it up"); drop(); wheel_(0, 0); tap('1'); check(exact("1"), "1 uses painkillers without picking them"); drop();
         wheel_(-0.7f, 0.7f, 1); drop(); check(helmet, "the helmet goes on"); helmet = false;
         const auto walkUp = [] { mySpeed = 1.5f; run(12); mySpeed = 0; run(45); };
@@ -375,7 +389,7 @@ int main(int argc, char **argv) {
         padControls[25] = true; run(3); check(!zoomedOn, "aiming ends it"); padControls[25] = false; myX = 300; run(20); myX = 10; walkUp();
         tap('G'); run(5); check(attached && shows("Tie up") && !zoomedOn, "grab holds them"); tap('T'); check(cash_ > 5000, "their cash is yours"); { const int had = cash_; tap('T'); check(cash_ == had, "only once"); }
         const int them = attached; tap('R'); run(20); check(!attached && taken.count(them), "tied up and left standing"); walkUp(); check(shows("Pick up"), "then you can pick them up"); tap('E'); run(5); check(attached == them, "over the shoulder"); tap('E'); run(5); check(!attached, "and down again"); walkUp(); tap('R'); run(5);
-        myX = 300; run(900); check(taken.empty() && !zoomedOn, "everyone goes back to normal after"); myX = 10; inHand = PISTOL; padControls[25] = true; run(20); check(shows("Rob") && !shows("Greet") && !blocked.count(45), "a gun offers only Rob, and R still reloads"); const int had = cash_; tap('E'); run(5); check(cash_ > had || fightsWithMe, "robbing pays or starts a fight"); padControls[25] = false; run(900); inHand = FIST_;
+        myX = 300; run(900); check((taken.empty() || *taken.begin() > 1000) && !zoomedOn, "everyone goes back to normal after"); myX = 10; inHand = PISTOL; padControls[25] = true; run(20); check(shows("Rob") && !shows("Greet") && !blocked.count(45), "a gun offers only Rob, and R still reloads"); const int had = cash_; tap('E'); run(5); check(cash_ > had || fightsWithMe, "robbing pays or starts a fight"); padControls[25] = false; run(900); inHand = FIST_;
         // Police
         canSee = false; stars = 1; run(3); check(!stars && lastToast.find("Nobody") != std::string::npos, "no witness, no stars"); run(5);
         canSee = true; stars = 2; run(3); check(!stars && shows("Calling the police"), "a witness starts a call"); run(200); check(!stars && shows("Calling the police"), "that takes a while"); run(400); check(stars == 2 && shows("CLOTHES"), "then the stars come, with your clothes"); check(count('R') < 200, "the stars are light to draw");

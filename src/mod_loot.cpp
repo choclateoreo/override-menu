@@ -222,7 +222,7 @@ static void look() {
     }
     if (g::IS_PLAYER_BEING_ARRESTED(g::PLAYER_ID(), false)) return lose();
     // the bag on your back
-    const bool wear = size && total(bag) && !car;
+    const bool wear = wearingBag = size && total(bag) && !car;
     if (!wear) stuff.clear();
     else if (stuff.things.empty() || !g::DOES_ENTITY_EXIST(stuff.things[0])) {
         stuff.clear();

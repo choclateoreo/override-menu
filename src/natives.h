@@ -88,6 +88,7 @@ constexpr unsigned long long GET_CONVERTIBLE_ROOF_STATE = 0xF8C397922FC03F41;
 constexpr unsigned long long GET_DISABLED_CONTROL_NORMAL = 0x11E65974A982637C;
 constexpr unsigned long long GET_DISPLAY_NAME_FROM_VEHICLE_MODEL = 0xB215AAC32D25D019;
 constexpr unsigned long long GET_DLC_VEHICLE_MODEL = 0xECC01B7C5763333C;
+constexpr unsigned long long GET_ENTITY_BONE_INDEX_BY_NAME = 0xFB71170B7E76ACBA;
 constexpr unsigned long long GET_ENTITY_COORDS = 0x3FEF770D40960D5A;
 constexpr unsigned long long GET_ENTITY_FORWARD_VECTOR = 0x0A794A5A57F8DF91;
 constexpr unsigned long long GET_ENTITY_HEADING = 0xE83D4F9BA2A38914;
@@ -171,6 +172,8 @@ constexpr unsigned long long GET_VEHICLE_TYRE_SMOKE_COLOR = 0xB635392A4938B3C3;
 constexpr unsigned long long GET_VEHICLE_WINDOW_TINT = 0x0EE21293DAD47C95;
 constexpr unsigned long long GET_WATER_HEIGHT = 0xF6829842C06AE524;
 constexpr unsigned long long GET_WAYPOINT_BLIP_ENUM_ID = 0x186E5D252FA50E7D;
+constexpr unsigned long long GET_WEAPONTYPE_MODEL = 0xF46CDC33180FDA94;
+constexpr unsigned long long GET_WEAPON_COMPONENT_TYPE_MODEL = 0x0DB57B41EC1DB083;
 constexpr unsigned long long GIVE_PED_HELMET = 0x54C7C4A94367717E;
 constexpr unsigned long long GIVE_WEAPON_COMPONENT_TO_PED = 0xD966D51AA5B28BB9;
 constexpr unsigned long long GIVE_WEAPON_TO_PED = 0xBF0FD6E56C964FCB;
@@ -205,6 +208,7 @@ constexpr unsigned long long IS_HELP_MESSAGE_BEING_DISPLAYED = 0x4D79439A6B55AC6
 constexpr unsigned long long IS_MINIGAME_IN_PROGRESS = 0x2B4A15E44DE0F478;
 constexpr unsigned long long IS_MODEL_A_VEHICLE = 0x19AAC8F07BFEC53E;
 constexpr unsigned long long IS_MODEL_IN_CDIMAGE = 0x35B9E0803292B641;
+constexpr unsigned long long IS_MODEL_VALID = 0xC0296A2EDF545E92;
 constexpr unsigned long long IS_PAUSE_MENU_ACTIVE = 0xB0034A223497FFCB;
 constexpr unsigned long long IS_PED_ARMED = 0x475768A975D5AD17;
 constexpr unsigned long long IS_PED_BEING_STUNNED = 0x4FBACCE3B4138EE8;
@@ -601,6 +605,7 @@ inline int GET_CONVERTIBLE_ROOF_STATE(int a0) { return call<int>(id::GET_CONVERT
 inline float GET_DISABLED_CONTROL_NORMAL(int a0, int a1) { return call<float>(id::GET_DISABLED_CONTROL_NORMAL, a0, a1); }
 inline const char* GET_DISPLAY_NAME_FROM_VEHICLE_MODEL(unsigned a0) { return call<const char*>(id::GET_DISPLAY_NAME_FROM_VEHICLE_MODEL, a0); }
 inline unsigned GET_DLC_VEHICLE_MODEL(int a0) { return call<unsigned>(id::GET_DLC_VEHICLE_MODEL, a0); }
+inline int GET_ENTITY_BONE_INDEX_BY_NAME(int a0, const char* a1) { return call<int>(id::GET_ENTITY_BONE_INDEX_BY_NAME, a0, a1); }
 inline Vec3 GET_ENTITY_COORDS(int a0, bool a1) { return call<Vec3>(id::GET_ENTITY_COORDS, a0, a1); }
 inline Vec3 GET_ENTITY_FORWARD_VECTOR(int a0) { return call<Vec3>(id::GET_ENTITY_FORWARD_VECTOR, a0); }
 inline float GET_ENTITY_HEADING(int a0) { return call<float>(id::GET_ENTITY_HEADING, a0); }
@@ -684,6 +689,8 @@ inline void GET_VEHICLE_TYRE_SMOKE_COLOR(int a0, int* a1, int* a2, int* a3) { re
 inline int GET_VEHICLE_WINDOW_TINT(int a0) { return call<int>(id::GET_VEHICLE_WINDOW_TINT, a0); }
 inline bool GET_WATER_HEIGHT(float a0, float a1, float a2, float* a3) { return call<bool>(id::GET_WATER_HEIGHT, a0, a1, a2, a3); }
 inline int GET_WAYPOINT_BLIP_ENUM_ID() { return call<int>(id::GET_WAYPOINT_BLIP_ENUM_ID); }
+inline unsigned GET_WEAPONTYPE_MODEL(unsigned a0) { return call<unsigned>(id::GET_WEAPONTYPE_MODEL, a0); }
+inline unsigned GET_WEAPON_COMPONENT_TYPE_MODEL(unsigned a0) { return call<unsigned>(id::GET_WEAPON_COMPONENT_TYPE_MODEL, a0); }
 inline void GIVE_PED_HELMET(int a0, bool a1, int a2, int a3) { return call<void>(id::GIVE_PED_HELMET, a0, a1, a2, a3); }
 inline void GIVE_WEAPON_COMPONENT_TO_PED(int a0, unsigned a1, unsigned a2) { return call<void>(id::GIVE_WEAPON_COMPONENT_TO_PED, a0, a1, a2); }
 inline void GIVE_WEAPON_TO_PED(int a0, unsigned a1, int a2, bool a3, bool a4) { return call<void>(id::GIVE_WEAPON_TO_PED, a0, a1, a2, a3, a4); }
@@ -718,6 +725,7 @@ inline bool IS_HELP_MESSAGE_BEING_DISPLAYED() { return call<bool>(id::IS_HELP_ME
 inline bool IS_MINIGAME_IN_PROGRESS() { return call<bool>(id::IS_MINIGAME_IN_PROGRESS); }
 inline bool IS_MODEL_A_VEHICLE(unsigned a0) { return call<bool>(id::IS_MODEL_A_VEHICLE, a0); }
 inline bool IS_MODEL_IN_CDIMAGE(unsigned a0) { return call<bool>(id::IS_MODEL_IN_CDIMAGE, a0); }
+inline bool IS_MODEL_VALID(unsigned a0) { return call<bool>(id::IS_MODEL_VALID, a0); }
 inline bool IS_PAUSE_MENU_ACTIVE() { return call<bool>(id::IS_PAUSE_MENU_ACTIVE); }
 inline bool IS_PED_ARMED(int a0, int a1) { return call<bool>(id::IS_PED_ARMED, a0, a1); }
 inline bool IS_PED_BEING_STUNNED(int a0, int a1) { return call<bool>(id::IS_PED_BEING_STUNNED, a0, a1); }

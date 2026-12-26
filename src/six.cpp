@@ -1,4 +1,4 @@
-// GTA 6 mode: the wheel with items, two rifles and two pistols on you and the rest in your trunk, talking to people,
+// GTA 6 mode: the wheel with items, one long gun and two pistols on you and the rest in your trunk, talking to people,
 // six stars with witnesses and a description, crouching, and fuel. One switch turns all of it on or off. Pauses in missions.
 #include "data.h"
 #include "mods.h"
@@ -116,8 +116,9 @@ static const std::vector<Mine> &allGuns() {
 }
 static const Mine *gunBy(unsigned hash) { for (const Mine &m : allGuns()) if (m.hash == hash) return &m; return nullptr; }
 static constexpr int SLOTS = 6;
-static constexpr Group SLOT[SLOTS] = {Side, Side, Long, Long, Melee, Thrown};
-struct Loadout { unsigned gun[SLOTS]{}; bool filled = false; };
+static constexpr Group SLOT[SLOTS] = {Side, Side, Long, Thrown, Melee, Thrown};
+static constexpr int BACK = 2;                 // the slot of the only long gun
+struct Loadout { unsigned gun[SLOTS]{}; };
 static std::map<unsigned, Loadout> loadouts;   // one for each character
 static Loadout &onMe() { return loadouts[g::GET_ENTITY_MODEL(me())]; }
 static bool have(unsigned hash) { return g::HAS_PED_GOT_WEAPON(me(), hash, false); }
@@ -149,14 +150,52 @@ static void checkGuns() {
     if (nowMs() < next) return;
     next = nowMs() + 400;
     Loadout &l = onMe();
-    for (unsigned &gun : l.gun) if (gun && !have(gun)) { gun = 0; l.filled = false; }
-    if (!l.filled) {
-        l.filled = true;
-        for (const Mine &m : allGuns()) for (int i = 0; i < SLOTS; ++i) if (!l.gun[i] && SLOT[i] == m.group && !carried(l, m.hash) && have(m.hash)) { l.gun[i] = m.hash; break; }
+    unsigned now = g::GET_SELECTED_PED_WEAPON(me());
+    const Mine *picked = now != FIST && !carried(l, now) ? gunBy(now) : nullptr;                         // you just got it
+    for (unsigned &gun : l.gun) if (gun && !have(gun)) gun = 0;
+    if (picked && (picked->group != Long || !l.gun[BACK])) carry(l, *picked);
+    else if (picked) {                         // a second long gun can only come out of the trunk
+        static unsigned told = 0;
+        if (told != now) { told = now; toast(std::string(picked->name) + " is in your trunk. Swap long guns there."); }
+        now = myCar() ? (l.gun[0] ? l.gun[0] : FIST) : carried(l, inUse) ? inUse : l.gun[BACK];
+        hold(now);
     }
-    const unsigned now = g::GET_SELECTED_PED_WEAPON(me());
+    std::vector<unsigned> longs;               // empty slots take something you own: any long gun, else the first that fits
+    for (const Mine &m : allGuns()) {
+        int empty = -1;
+        for (int i = SLOTS - 1; i >= 0; --i) if (!l.gun[i] && SLOT[i] == m.group) empty = i;
+        if (empty < 0 || carried(l, m.hash) || !have(m.hash)) continue;
+        if (empty == BACK) longs.push_back(m.hash); else l.gun[empty] = m.hash;
+    }
+    if (!longs.empty()) l.gun[BACK] = longs[dice(static_cast<int>(longs.size()))];
     if (now != inUse) { before = inUse; inUse = now; }
-    if (now != FIST && !carried(l, now)) if (const Mine *picked = gunBy(now)) carry(l, *picked);        // you just picked it up
+}
+// The long gun you're not holding hangs on your back. The game has no such thing, so it's a copy of the gun fixed to your spine.
+bool wearingBag;
+static Stuff onBack;
+static void backTick() {
+    static unsigned long long next = 0; static unsigned shown = 0; static int owner = 0; static bool bag = false;
+    if (nowMs() < next) return;
+    next = nowMs() + 100;
+    unsigned gun = onMe().gun[BACK];
+    if (gun && (myCar() || g::GET_SELECTED_PED_WEAPON(me()) == gun)) gun = 0;
+    const bool there = !onBack.things.empty() && g::DOES_ENTITY_EXIST(onBack.things[0]);
+    if (gun == shown && owner == me() && bag == wearingBag && (there || !gun)) return;
+    onBack.clear(); shown = 0; owner = me(); bag = wearingBag;
+    if (!gun) return;
+    std::string name;                          // the magazine is a model of its own
+    for (const Gun &g_ : GUNS) if (joaat(g_.model) == gun) name = std::string(g_.model).substr(7);
+    const unsigned model = g::GET_WEAPONTYPE_MODEL(gun), clip = g::GET_WEAPON_COMPONENT_TYPE_MODEL(joaat(("component_" + name + "_clip_01").c_str()));
+    if (!g::IS_MODEL_VALID(model)) { shown = gun; return; }
+    const bool mags = clip && g::IS_MODEL_VALID(clip);
+    if (!g::HAS_MODEL_LOADED(model)) return g::REQUEST_MODEL(model);               // next time round
+    if (mags && !g::HAS_MODEL_LOADED(clip)) return g::REQUEST_MODEL(clip);
+    const int obj = onBack.prop(model, myPlace(), false);
+    if (!obj) return;
+    shown = gun;
+    g::ATTACH_ENTITY_TO_ENTITY(obj, me(), g::GET_PED_BONE_INDEX(me(), 24816), 0.075f, bag ? -0.32f : -0.15f, -0.02f, 0, 165, 0, false, false, false, false, 2, true, 0);
+    if (const int at = mags ? g::GET_ENTITY_BONE_INDEX_BY_NAME(obj, "WAPClip") : -1; at >= 0)
+        if (const int mag = onBack.prop(clip, myPlace(), false)) g::ATTACH_ENTITY_TO_ENTITY(mag, obj, at, 0, 0, 0, 0, 0, 0, false, false, false, false, 2, true, 0);
 }
 static Vec3 behind(int car);
 static int trunkCar() {                        // the car whose trunk you're standing at
@@ -385,7 +424,7 @@ static void corners() {                        // health top left, money top rig
 }
 static void wheelDraw() {
     static constexpr float CX[8] = {0.5f, 0.62f, 0.65f, 0.62f, 0.5f, 0.38f, 0.35f, 0.38f}, CY[8] = {0.231f, 0.325f, 0.485f, 0.643f, 0.729f, 0.643f, 0.485f, 0.325f};
-    static constexpr const char *ROLE[] = {"SIDEARM", "SIDEARM", "SIDEARM", "LONG GUN", "LONG GUN", "MELEE", "EXPLOSIVES", "VEHICLE"};
+    static constexpr const char *ROLE[] = {"SIDEARM", "SIDEARM", "SIDEARM", "LONG GUN", "EXPLOSIVES", "MELEE", "EXPLOSIVES", "VEHICLE"};
     static constexpr const char *KIND[] = {"HEALTH", "ENERGY", "ARMOR", "FOOD", "SMOKES", "HEADWEAR", "GEAR", "VEHICLE"};
     acrossK = 1.7778f * squash();
     g::DRAW_RECT(0.5f, 0.5f, 1, 1, 0, 0, 0, 115, false);
@@ -455,7 +494,7 @@ static void wheelTick() {
     if (!want) {
         if (wheel.open && wheel.tab == GunTab && wheel.pick < 0 && nowMs() - openedAt < 220) {     // a tap: back to the last one
             const unsigned now = g::GET_SELECTED_PED_WEAPON(me()), to = now == inUse ? before : inUse;
-            if (to && to != now && (to == FIST || have(to))) { hold(to); before = now; inUse = to; }
+            if (to && to != now && (to == FIST || (carried(onMe(), to) && have(to)))) { hold(to); before = now; inUse = to; }
         }
         wheelClose(true);
         if ((up || down) && !car && !menuOpen() && !held(25)) {                           // the scroll wheel swaps between what's on you
@@ -905,7 +944,7 @@ static void fuelTick(float dt) {
 }
 
 static void everythingBack() {
-    wheelClose(false); walkStop(); useStop(false); sceneEnd(); stopTalking(); letGo(); stand(); breakInStop(); storeStop();
+    wheelClose(false); onBack.clear(); walkStop(); useStop(false); sceneEnd(); stopTalking(); letGo(); stand(); breakInStop(); storeStop();
     for (const auto &e : met) forget(e.first, e.second.tied || e.first == witness.ped);
     if (lastCar && g::DOES_ENTITY_EXIST(lastCar)) {       // blinkers, lights and an engine we cut
         if (blinking) { g::SET_VEHICLE_INDICATOR_LIGHTS(lastCar, 0, false); g::SET_VEHICLE_INDICATOR_LIGHTS(lastCar, 1, false); }
@@ -917,6 +956,7 @@ static void everythingBack() {
 }
 static bool running;
 bool sixIsOn() { return running; }
+bool oneLongGun() { return running && wheelOn; }
 void sixTick() {
     static bool was = false; static int day = -1;
     const bool on = six && !g::GET_MISSION_FLAG() && !chaosLeft() && !g::IS_CUTSCENE_PLAYING() && !g::IS_PLAYER_DEAD(g::PLAYER_ID()) && !g::IS_PLAYER_SWITCH_IN_PROGRESS() && !g::IS_MINIGAME_IN_PROGRESS();
@@ -925,7 +965,7 @@ void sixTick() {
     if (g::IS_PAUSE_MENU_ACTIVE()) return wheelClose(false);
     if (!was) { was = true; g::REQUEST_CLIP_SET("move_ped_crouched"); g::REQUEST_CLIP_SET("move_ped_crouched_strafing"); starsWere = g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID()); }
     if (const int today = g::GET_CLOCK_DAY_OF_MONTH(); today != day) { day = today; for (int i = 0; i < ITEMS; ++i) left_[i] = ITEM[i].most; }
-    if (wheelOn) wheelTick(); else wheelClose(false);
+    if (wheelOn) { wheelTick(); backTick(); } else { wheelClose(false); onBack.clear(); }
     if (wheelOn && !wheel.open && !myCar() && g::IS_PED_ARMED(me(), 4)) {
         acrossK = 1.7778f * squash();
         g::HIDE_HUD_COMPONENT_THIS_FRAME(2);
@@ -971,7 +1011,7 @@ Page &sixPage() {
         p.items = {
             toggle("GTA 6 mode", "Turns on everything below. Pauses during missions.", &six),
             link("Controls", "Which buttons do what.", &howPage()),
-            toggle("Weapon and item wheel", "2 pistols and 2 long guns on you, the rest in your trunk.", &wheelOn),
+            toggle("Weapon and item wheel", "One long gun on your back, the rest in your trunk.", &wheelOn),
             toggle("Talk to people", "Walk up and stop. Greet, taunt, question or grab.", &peopleOn),
             toggle("Smarter police", "Witnesses, six stars, and they remember your look.", &policeOn),
             toggle("Locked cars", "Pick, clone or smash your way in, then hot-wire.", &carsOn),

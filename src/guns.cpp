@@ -91,7 +91,7 @@ Page &gunPage() {
             action("Give all weapons", "Everything, online guns too, with full ammo.", [] {
                 int n = 0;
                 for (const Gun &gun : GUNS) n += give(gun, false);
-                toast(std::to_string(n) + " weapons added.");
+                toast(std::to_string(n) + " weapons added." + (oneLongGun() ? " One long gun is on you, the rest are in your trunk." : ""));
             }),
             link("Pick one weapon", "Choose from the full list.", &one),
             choice("Special gun", "What your bullets do. Works with any gun.", &special, {"Off", "Teleport me there", "Delete it", "Launch it", "Shoot cars", "Shoot cows", "Shoot rockets", "Fireworks", "Huge explosion"}, [] {}),
