@@ -68,6 +68,7 @@ constexpr unsigned long long GET_PED_DRAWABLE_VARIATION = 0x67F3780DD425D4FC;
 constexpr unsigned long long GET_PED_IN_VEHICLE_SEAT = 0xBB40DD2270B65366;
 constexpr unsigned long long GET_PED_LAST_WEAPON_IMPACT_COORD = 0x6C4D0409BA1A2BC2;
 constexpr unsigned long long GET_PED_NEARBY_PEDS = 0x23F8F5FC7E8C4A6B;
+constexpr unsigned long long GET_PED_NEARBY_VEHICLES = 0xCFF869CBFA210D82;
 constexpr unsigned long long GET_PED_PALETTE_VARIATION = 0xE3DD5F2A84B42281;
 constexpr unsigned long long GET_PED_PROP_INDEX = 0x898CC20EA75BACD8;
 constexpr unsigned long long GET_PED_PROP_TEXTURE_INDEX = 0xE131A28626F81AB2;
@@ -89,6 +90,7 @@ constexpr unsigned long long GET_VEHICLE_WINDOW_TINT = 0x0EE21293DAD47C95;
 constexpr unsigned long long GET_WATER_HEIGHT = 0xF6829842C06AE524;
 constexpr unsigned long long GET_WAYPOINT_BLIP_ENUM_ID = 0x186E5D252FA50E7D;
 constexpr unsigned long long GIVE_WEAPON_TO_PED = 0xBF0FD6E56C964FCB;
+constexpr unsigned long long HAS_ANIM_DICT_LOADED = 0xD031A9162D01088C;
 constexpr unsigned long long HAS_CLIP_SET_LOADED = 0x318234F4F3738AF3;
 constexpr unsigned long long HAS_COLLISION_LOADED_AROUND_ENTITY = 0xE9676F61BC0B3321;
 constexpr unsigned long long HAS_ENTITY_COLLIDED_WITH_ANYTHING = 0x8BAD02F0368D9E14;
@@ -136,6 +138,7 @@ constexpr unsigned long long PLAYER_PED_ID = 0xD80958FC74E988A6;
 constexpr unsigned long long PLAY_PED_AMBIENT_SPEECH_NATIVE = 0x8E04FEDD28D42462;
 constexpr unsigned long long PLAY_SOUND_FRONTEND = 0x67C540AA08E4A6F5;
 constexpr unsigned long long REMOVE_ALL_PED_WEAPONS = 0xF25DF915FA38C5F3;
+constexpr unsigned long long REQUEST_ANIM_DICT = 0xD3BD40951412FEF6;
 constexpr unsigned long long REQUEST_CLIP_SET = 0xD2A71E1A77418A49;
 constexpr unsigned long long REQUEST_COLLISION_AT_COORD = 0x07503F7948F491A7;
 constexpr unsigned long long REQUEST_MODEL = 0x963D27A58DF860AC;
@@ -262,6 +265,7 @@ constexpr unsigned long long TASK_LEAVE_ANY_VEHICLE = 0x504D54DF3F6F2247;
 constexpr unsigned long long TASK_LEAVE_VEHICLE = 0xD3DBCE61A490BE02;
 constexpr unsigned long long TASK_LOOK_AT_COORD = 0x6FA46612594F7973;
 constexpr unsigned long long TASK_LOOK_AT_ENTITY = 0x69F4BE8C8CC4796C;
+constexpr unsigned long long TASK_PLAY_ANIM = 0xEA47FE3719165B94;
 constexpr unsigned long long TASK_SMART_FLEE_COORD = 0x94587F17E9C365D5;
 constexpr unsigned long long TASK_SMART_FLEE_PED = 0x22B0D0E37CCB840D;
 constexpr unsigned long long TASK_START_SCENARIO_IN_PLACE = 0x142A02425FF02BD9;
@@ -340,6 +344,7 @@ inline int GET_PED_DRAWABLE_VARIATION(int a0, int a1) { return call<int>(id::GET
 inline int GET_PED_IN_VEHICLE_SEAT(int a0, int a1, bool a2) { return call<int>(id::GET_PED_IN_VEHICLE_SEAT, a0, a1, a2); }
 inline bool GET_PED_LAST_WEAPON_IMPACT_COORD(int a0, Vec3* a1) { return call<bool>(id::GET_PED_LAST_WEAPON_IMPACT_COORD, a0, a1); }
 inline int GET_PED_NEARBY_PEDS(int a0, void* a1, int a2) { return call<int>(id::GET_PED_NEARBY_PEDS, a0, a1, a2); }
+inline int GET_PED_NEARBY_VEHICLES(int a0, void* a1) { return call<int>(id::GET_PED_NEARBY_VEHICLES, a0, a1); }
 inline int GET_PED_PALETTE_VARIATION(int a0, int a1) { return call<int>(id::GET_PED_PALETTE_VARIATION, a0, a1); }
 inline int GET_PED_PROP_INDEX(int a0, int a1, int a2) { return call<int>(id::GET_PED_PROP_INDEX, a0, a1, a2); }
 inline int GET_PED_PROP_TEXTURE_INDEX(int a0, int a1) { return call<int>(id::GET_PED_PROP_TEXTURE_INDEX, a0, a1); }
@@ -361,6 +366,7 @@ inline int GET_VEHICLE_WINDOW_TINT(int a0) { return call<int>(id::GET_VEHICLE_WI
 inline bool GET_WATER_HEIGHT(float a0, float a1, float a2, float* a3) { return call<bool>(id::GET_WATER_HEIGHT, a0, a1, a2, a3); }
 inline int GET_WAYPOINT_BLIP_ENUM_ID() { return call<int>(id::GET_WAYPOINT_BLIP_ENUM_ID); }
 inline void GIVE_WEAPON_TO_PED(int a0, unsigned a1, int a2, bool a3, bool a4) { return call<void>(id::GIVE_WEAPON_TO_PED, a0, a1, a2, a3, a4); }
+inline bool HAS_ANIM_DICT_LOADED(const char* a0) { return call<bool>(id::HAS_ANIM_DICT_LOADED, a0); }
 inline bool HAS_CLIP_SET_LOADED(const char* a0) { return call<bool>(id::HAS_CLIP_SET_LOADED, a0); }
 inline bool HAS_COLLISION_LOADED_AROUND_ENTITY(int a0) { return call<bool>(id::HAS_COLLISION_LOADED_AROUND_ENTITY, a0); }
 inline bool HAS_ENTITY_COLLIDED_WITH_ANYTHING(int a0) { return call<bool>(id::HAS_ENTITY_COLLIDED_WITH_ANYTHING, a0); }
@@ -408,6 +414,7 @@ inline int PLAYER_PED_ID() { return call<int>(id::PLAYER_PED_ID); }
 inline void PLAY_PED_AMBIENT_SPEECH_NATIVE(int a0, const char* a1, const char* a2, int a3) { return call<void>(id::PLAY_PED_AMBIENT_SPEECH_NATIVE, a0, a1, a2, a3); }
 inline void PLAY_SOUND_FRONTEND(int a0, const char* a1, const char* a2, bool a3) { return call<void>(id::PLAY_SOUND_FRONTEND, a0, a1, a2, a3); }
 inline void REMOVE_ALL_PED_WEAPONS(int a0, bool a1) { return call<void>(id::REMOVE_ALL_PED_WEAPONS, a0, a1); }
+inline void REQUEST_ANIM_DICT(const char* a0) { return call<void>(id::REQUEST_ANIM_DICT, a0); }
 inline void REQUEST_CLIP_SET(const char* a0) { return call<void>(id::REQUEST_CLIP_SET, a0); }
 inline void REQUEST_COLLISION_AT_COORD(float a0, float a1, float a2) { return call<void>(id::REQUEST_COLLISION_AT_COORD, a0, a1, a2); }
 inline void REQUEST_MODEL(unsigned a0) { return call<void>(id::REQUEST_MODEL, a0); }
@@ -534,6 +541,7 @@ inline void TASK_LEAVE_ANY_VEHICLE(int a0, int a1, int a2) { return call<void>(i
 inline void TASK_LEAVE_VEHICLE(int a0, int a1, int a2) { return call<void>(id::TASK_LEAVE_VEHICLE, a0, a1, a2); }
 inline void TASK_LOOK_AT_COORD(int a0, float a1, float a2, float a3, int a4, int a5, int a6) { return call<void>(id::TASK_LOOK_AT_COORD, a0, a1, a2, a3, a4, a5, a6); }
 inline void TASK_LOOK_AT_ENTITY(int a0, int a1, int a2, int a3, int a4) { return call<void>(id::TASK_LOOK_AT_ENTITY, a0, a1, a2, a3, a4); }
+inline void TASK_PLAY_ANIM(int a0, const char* a1, const char* a2, float a3, float a4, int a5, int a6, float a7, bool a8, bool a9, bool a10) { return call<void>(id::TASK_PLAY_ANIM, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10); }
 inline void TASK_SMART_FLEE_COORD(int a0, float a1, float a2, float a3, float a4, int a5, bool a6, bool a7) { return call<void>(id::TASK_SMART_FLEE_COORD, a0, a1, a2, a3, a4, a5, a6, a7); }
 inline void TASK_SMART_FLEE_PED(int a0, int a1, float a2, int a3, bool a4, bool a5) { return call<void>(id::TASK_SMART_FLEE_PED, a0, a1, a2, a3, a4, a5); }
 inline void TASK_START_SCENARIO_IN_PLACE(int a0, const char* a1, int a2, bool a3) { return call<void>(id::TASK_START_SCENARIO_IN_PLACE, a0, a1, a2, a3); }

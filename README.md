@@ -18,7 +18,7 @@ Windows may say "Windows protected your PC", because the file isn't signed. Clic
 
 ## What's in it
 - **Player:** god mode, fly through everything, turn into animals and aliens, invisible, never wanted, super jump, moves, walks, money
-- **Realistic crashes:** deep dents where you hit, parts that rip off, engines that die, and you can fly out through the windshield
+- **Realistic crashes:** deep dents where you hit, parts that rip off, and engines that die
 - **Realistic people:** everyone has a personality. They chat, film trouble, help the hurt, get out and argue after a crash, and mind being stared at
 - **Cars:** 900+ cars with the online ones, saved cars, paint, rainbow, plates, boost, flying car, car jump, rockets, autopilot
 - **Weapons:** all of them, gravity gun, and bullets that teleport, delete, launch, or turn into cars and cows

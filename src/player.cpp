@@ -37,7 +37,7 @@ static std::vector<int> nearby(const int *all, int n, float radius, int skip) {
     }
     return found;
 }
-std::vector<int> nearbyPeds(float radius, bool dead) {
+std::vector<int> nearbyPeds(float radius) {
     static int all[512], n = 0;
     static unsigned long long fresh = 0;
     if (nowMs() >= fresh) {
@@ -50,13 +50,33 @@ std::vector<int> nearbyPeds(float radius, bool dead) {
         }
     }
     auto found = nearby(all, n, radius, me());
-    std::erase_if(found, [dead](int ped) { return isMine(ped) || g::IS_PED_DEAD_OR_DYING(ped, true) != dead; });
+    std::erase_if(found, [](int ped) { return isMine(ped) || g::IS_PED_DEAD_OR_DYING(ped, true); });
     return found;
 }
 std::vector<int> nearbyCars(float radius) {
     static int all[512], n = 0;
     static unsigned long long fresh = 0;
     if (nowMs() >= fresh) { fresh = nowMs() + 250; n = worldGetAllVehicles(all, 512); }
+    return nearby(all, n, radius, myCar());
+}
+
+// The game keeps a short list of who and what is closest to you. Much cheaper than collecting everything.
+std::vector<int> closestPeds(float radius) {
+    unsigned long long close[33] = {32};
+    int all[32];
+    const int n = std::clamp(g::GET_PED_NEARBY_PEDS(me(), close, -1), 0, 32);
+    if (!n) return nearbyPeds(radius);
+    for (int i = 0; i < n; ++i) all[i] = static_cast<int>(close[i + 1]);
+    auto found = nearby(all, n, radius, me());
+    std::erase_if(found, [](int ped) { return isMine(ped) || g::IS_PED_DEAD_OR_DYING(ped, true); });
+    return found;
+}
+std::vector<int> closestCars(float radius) {
+    unsigned long long close[17] = {16};
+    int all[16];
+    const int n = std::clamp(g::GET_PED_NEARBY_VEHICLES(me(), close), 0, 16);
+    if (!n) return nearbyCars(radius);
+    for (int i = 0; i < n; ++i) all[i] = static_cast<int>(close[i + 1]);
     return nearby(all, n, radius, myCar());
 }
 

@@ -1,7 +1,7 @@
 #pragma once
 #include "hook.h"
 #include "menu.h"
-constexpr const char *VERSION = "1.3.1";       // the same as in switch/Switch.cs
+constexpr const char *VERSION = "1.3.2";       // the same as in switch/Switch.cs
 double exactMs();                              // for timing the menu itself
 void startUpdater();                           // gets a newer version ready while you play
 Page &mainPage();
@@ -37,7 +37,8 @@ void driverCrashed(int car);                   // Realistic people: you just hit
 bool isMine(int ped);                          // player or bodyguard
 bool loadModel(unsigned hash);                 // waits up to 5 seconds
 int dice(int below);                           // 0 .. below-1
-std::vector<int> nearbyPeds(float radius, bool dead = false);   // people who aren't the player or bodyguards or part of a mission
+std::vector<int> closestPeds(float radius); std::vector<int> closestCars(float radius);   // the nearest few, cheap
+std::vector<int> nearbyPeds(float radius);   // people who aren't the player or bodyguards or part of a mission
 std::vector<int> nearbyCars(float radius);     // not the player's car, not part of a mission
 float distanceTo(int entity);
 void setWeather(const char *name);             // nullptr: back to normal

@@ -27,6 +27,8 @@ static std::string textNow, lastToast; static bool isToast;
 static std::vector<std::string> drawn, lastDrawn;
 static struct { int font, r, g, b, a, align; float scale, wrap; } style;
 static Vec3 carVel; static bool hitNow, corpse; static float carShift, engine_ = 1000; static std::vector<Vec3> dentsAt; static int dentsFrame, dentFrame, thrown, doorsOff, glass, talk, lastSaid; static std::map<std::string, int> acts, said;
+static std::set<std::string> voices; static std::map<int, unsigned long long> talkUntil; static int heard, silent, fightsWithMe;
+static int stareLines() { int n = 0; for (const auto &[w, c] : said) if (w != "CHAT_STATE" && w != "GENERIC_HI") n += c; return n; }
 static void *mainFiber, *scriptFiber;
 static int global_;
 
@@ -93,7 +95,7 @@ unsigned long long *nativeCall() {
     // Like the real game: people on the same team ignore an order to fight, and one fight ends after a while.
     case id::GET_PED_RELATIONSHIP_GROUP_HASH: ret(a0 == 1 ? joaat("PLAYER") : team.count(a0) ? team[a0] : joaat("CIVMALE")); break;
     case id::SET_PED_RELATIONSHIP_GROUP_HASH: need(a0, "team"); team[a0] = static_cast<unsigned>(args[1]); break;
-    case id::TASK_COMBAT_PED: { need(a0, "fight"); const int t = static_cast<int>(args[1]); need(t, "fight target"); const auto of = [](int e) { return e == 1 ? joaat("PLAYER") : team.count(e) ? team[e] : joaat("CIVMALE"); }; if (of(a0) != of(t)) fights[a0] = t; break; }
+    case id::TASK_COMBAT_PED: { need(a0, "fight"); const int t = static_cast<int>(args[1]); need(t, "fight target"); fightsWithMe += t == 1; const auto of = [](int e) { return e == 1 ? joaat("PLAYER") : team.count(e) ? team[e] : joaat("CIVMALE"); }; if (of(a0) != of(t)) fights[a0] = t; break; }
     case id::IS_PED_IN_COMBAT: ret(fights.count(a0) ? 1 : 0); break;
     case id::CLEAR_PED_TASKS: fights.erase(a0); break;
     case id::GET_ENTITY_VELOCITY: need(a0, "velocity"); ret(carVel); break;
@@ -119,7 +121,12 @@ unsigned long long *nativeCall() {
     case id::TASK_SMART_FLEE_COORD: need(a0, "flee"); ++acts["flee"]; break;
     case id::TASK_FOLLOW_NAV_MESH_TO_COORD: need(a0, "walk"); ++acts["help"]; break;
     case id::TASK_LEAVE_VEHICLE: need(a0, "leave"); ++acts["got out"]; break;
-    case id::PLAY_PED_AMBIENT_SPEECH_NATIVE: need(a0, "speech"); ++said[s(1)]; break;
+    case id::PLAY_PED_AMBIENT_SPEECH_NATIVE: need(a0, "speech"); ++said[s(1)]; if (voices.empty() || voices.count(s(1))) { ++heard; talkUntil[a0] = clockMs + 1200; } else ++silent; break;
+    case id::IS_ANY_SPEECH_PLAYING: ret(talkUntil[a0] > clockMs ? 1 : 0); break;
+    case id::TASK_TURN_PED_TO_FACE_ENTITY: need(a0, "face"); ++acts["face you"]; break;
+    case id::TASK_PLAY_ANIM: need(a0, "gesture"); ++acts["gesture"]; break;
+    case id::HAS_ANIM_DICT_LOADED: ret(1); break;
+    case id::GET_PED_NEARBY_VEHICLES: { auto *o = reinterpret_cast<unsigned long long *>(args[1]); for (int i = 0; i < 16; ++i) o[i + 1] = 200 + i; ret(16); break; }
     case id::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS: if (a0 >= 200 && a0 < 230) { ret(vec(10.0f + a0 % 7 + (a0 == inCar ? carShift : 0) + f(1), 20 + f(2), 30 + f(3))); break; } ret(vec(10, 20, 30)); break;
     case id::GET_BLIP_INFO_ID_COORD: ret(vec(10, 20, 30)); break;
     case id::GET_ENTITY_MODEL: ret(a0 == 1 ? playerModel : joaat("adder")); break;
@@ -255,9 +262,8 @@ int main(int argc, char **argv) {
         crash(vec(0, 14, 0), vec(0, 0, 0)); const size_t some = dentsAt.size(); check(some && dentsAt[0].y > 2 && std::abs(dentsAt[0].x) < 0.3f && glass && doorsOff && !thrown, "hitting a wall wrecks the front"); check(dentsFrame == 0, "one dent a frame"); check(engine_ >= 60 && engine_ < 900, "and hurts the engine, without a fire");
         crash(vec(20, 0, 0), vec(4, 0, 0)); check(!dentsAt.empty() && dentsAt[0].x > 0.9f, "a side hit wrecks that side");
         crash(vec(0, -15, 0), vec(0, 0, 0)); check(!dentsAt.empty() && dentsAt[0].y < -2, "reversing into something wrecks the back");
-        crash(vec(0, 40, 0), vec(0, 2, 0)); check(thrown == 1 && dentsAt.size() > some, "a huge crash throws you out, with more dents"); check(engine_ >= 60, "the car never blows up from it");
+        crash(vec(0, 40, 0), vec(0, 2, 0)); check(!thrown && dentsAt.size() > some, "a huge crash makes more dents, and the menu never throws you out"); check(engine_ >= 60, "the car never blows up from it");
         dentsAt.clear(); carVel = vec(0, 30, 0); run(30); carShift = 400; carVel = vec(0, 0, 0); run(30); check(dentsAt.empty(), "teleporting isn't a crash"); carShift = 0; run(30);
-        missionOn = true; crash(vec(0, 40, 0), vec(0, 2, 0)); check(!thrown, "you aren't thrown out during a mission"); missionOn = false;
         tap(VK_F5); { Page &c = enter(mainPage(), "Cars"); enter(c, "Unbreakable car"); } close(); crash(vec(0, 40, 0), vec(0, 0, 0)); check(dentsAt.empty(), "an unbreakable car stays whole");
         tap(VK_F5); { Page &c = enter(mainPage(), "Cars"); enter(c, "Realistic crashes"); enter(c, "Realistic crashes"); } close(); check(ini["UnbreakableCar"] == "0", "turning crashes on turns Unbreakable off"); carVel = vec(0, 0, 0); run(60);
         inCar = 0; myX = 10; myY = 20; myZ = 30; const auto quiet = cost(600); tap(VK_F5); { Page &c = enter(mainPage(), "People"); enter(c, "Realistic people"); } close(); check(ini["RealPeople"] == "1", "realistic people is saved");
@@ -265,7 +271,12 @@ int main(int argc, char **argv) {
         check(acts["chat"] > 0, "people stop to chat"); acts.clear(); said.clear();
         corpse = true; run(600); check(acts["WORLD_HUMAN_MOBILE_FILM_SHOCKING"] || acts["help"], "a body makes people film or help"); check(acts["flee"], "and shy people run"); run(1500); corpse = false; acts.clear(); said.clear();
         for (int p = 100; p < 130; ++p) { aimed = p; run(60); } aimed = 0; check(acts["hands up"] && acts["cower"], "a gun makes them put their hands up or cower"); run(2500); said.clear();
-        camYaw = -90; run(1500); camYaw = 0; check(said["PROVOKE_STARING"] || said["GENERIC_HI"] || said["GENERIC_HOWS_IT_GOING"], "they notice you staring"); check(said["GENERIC_INSULT_MED"] || said["GENERIC_INSULT_HIGH"], "and get annoyed if you keep going");
+        const auto stareAt = [](int frames_) { said.clear(); acts.clear(); fightsWithMe = 0; camYaw = -90; run(frames_); };
+        voices = {"GENERIC_HI", "GENERIC_WHATEVER", "GENERIC_INSULT_MED", "GENERIC_INSULT_HIGH", "GENERIC_CURSE_MED", "GENERIC_CURSE_HIGH", "GENERIC_SHOCKED_MED", "GENERIC_SHOCKED_HIGH", "GENERIC_FRIGHTENED_MED", "GENERIC_FRIGHTENED_HIGH"};
+        stareAt(110); check(!said.empty() && heard, "someone answers within two seconds of staring"); check(acts["face you"] && acts["gesture"], "they stop, turn to you and use their hands");
+        const int first = heard; camYaw = 90; run(200); said.clear(); run(150); check(first && !stareLines(), "looking away ends it"); run(2500);
+        stareAt(9000); check(heard >= 8 && silent <= heard, "they keep reacting, even with a voice that lacks half the lines"); check(said["GENERIC_INSULT_MED"] || said["GENERIC_INSULT_HIGH"], "and get annoyed if you keep going"); for (int crowd_ = 0; crowd_ < 8 && !said["CHALLENGE_THREATEN"]; ++crowd_) { missionOn = true; run(5); missionOn = false; stareAt(9000); }   // new people until there is a tough one
+        run(400); check(said["CHALLENGE_THREATEN"] && fightsWithMe, "a tough one threatens you, then fights"); camYaw = 90; run(100);
         for (const auto &[w, n] : said) printf("     said %s %d\n", w.c_str(), n);
         acts.clear(); missionOn = true; run(20); const size_t before = acts.size(); run(2000); check(acts.size() == before, "missions are left alone"); missionOn = false;
         tap(VK_F5); { Page &c = enter(mainPage(), "People"); enter(c, "Realistic people"); } close(); run(5); acts.clear(); said.clear(); run(2000); check(acts.empty() && said.empty(), "off means off");

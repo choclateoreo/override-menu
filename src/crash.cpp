@@ -61,15 +61,6 @@ static void wreck(int car, Vec3 world, float hit, bool mine) {
         if (hit > 34 && !g::GET_MISSION_FLAG()) g::SET_VEHICLE_UNDRIVEABLE(car, true);
     }
 }
-static void throwOut(int car, Vec3 speed) {
-    Vec3 mid, half;
-    box(car, mid, half);
-    const Vec3 at = g::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(car, 0, half.y * 0.3f, mid.z + half.z + 0.6f);   // over the hood, clear of the wall
-    g::CLEAR_PED_TASKS_IMMEDIATELY(me());
-    g::SET_ENTITY_COORDS_NO_OFFSET(me(), at.x, at.y, at.z, false, false, false);
-    g::SET_PED_TO_RAGDOLL(me(), 3500, 5000, 0, false, false, false);
-    g::SET_ENTITY_VELOCITY(me(), speed.x * 0.55f, speed.y * 0.55f, std::max(0.0f, speed.z) + 3.5f);
-}
 void straighten(int car) { g::SET_VEHICLE_STEER_BIAS(car, 0); g::SET_VEHICLE_UNDRIVEABLE(car, false); }
 
 void crashTick() {
@@ -112,11 +103,10 @@ void crashTick() {
     }
     const float reach = 1 / std::max({std::abs(way.x) / half.x, std::abs(way.y) / half.y, 0.01f});
     way = vec(mid.x + way.x * reach, mid.y + way.y * reach, mid.z);
-    const bool front = way.y - mid.y > half.y * 0.9f;
     const Vec3 world = g::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(car, way.x, way.y, way.z);
     if (ours) { wreck(car, world, hit, true); g::SHAKE_GAMEPLAY_CAM("SMALL_EXPLOSION_SHAKE", std::min(0.35f, hit * 0.01f)); }
     int others = 0;
-    for (int other : nearbyCars(12)) {
+    for (int other : closestCars(12)) {
         Vec3 m, h;
         box(other, m, h);
         const Vec3 in = less(g::GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS(other, world.x, world.y, world.z), m);
@@ -125,12 +115,11 @@ void crashTick() {
         driverCrashed(other);
         if (++others == 2) break;
     }
-    if (ours && front && hit > 25 && !g::GET_MISSION_FLAG()) throwOut(car, start);
 }
 void crashItems(Page &cars) {
     remember("RealCrashes", &crashes); rememberNumber("CrashStrength", &strength, 3);
     const Item rows[] = {
-        toggle("Realistic crashes", "Deep dents, parts rip off, and you can fly out.", &crashes, [] { if (crashes) dropProtection(); }),
+        toggle("Realistic crashes", "Deep dents where you hit, and parts rip off.", &crashes, [] { if (crashes) dropProtection(); }),
         choice("Crash strength", "How badly cars get wrecked.", &strength, {"Realistic", "Heavy", "Extreme"}, settingsSave)};
     cars.items.insert(cars.items.begin() + 4, std::begin(rows), std::end(rows));
 }
