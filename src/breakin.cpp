@@ -99,7 +99,7 @@ void breakInTick(float dt) {
     }
     if (yours.size() > 200) yours.clear();
     std::erase_if(cold, [](int car) { return !g::DOES_ENTITY_EXIST(car); });
-    if (handsBusy() || menuOpen() || (held(25) && !picking) || g::IS_PED_RAGDOLL(me())) return breakInStop();
+    if (handsBusy() || posed || menuOpen() || (held(25) && !picking) || g::IS_PED_RAGDOLL(me())) return breakInStop();
     if (picking) { if (!g::DOES_ENTITY_EXIST(target) || apart(g::GET_ENTITY_COORDS(me(), false), doorOf(target)) > 2.6f) return breakInStop(); return pick(dt); }
     if (nowMs() >= next) {
         next = nowMs() + 250; target = 0;

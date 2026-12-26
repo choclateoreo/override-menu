@@ -1,7 +1,7 @@
 #pragma once
 #include "hook.h"
 #include "menu.h"
-constexpr const char *VERSION = "1.5.1";       // the same as in switch/Switch.cs
+constexpr const char *VERSION = "2.0.0";       // the same as in switch/Switch.cs
 double exactMs();                              // for timing the menu itself
 void checkForUpdate();                         // gets a newer version ready while you play
 std::string updateReady();                     // its number, or empty
@@ -49,6 +49,8 @@ std::vector<int> nearbyCars(float radius);     // not the player's car, not part
 float distanceTo(int entity);
 void setWeather(const char *name);             // nullptr: back to normal
 void applyGravity(); void applySlowMotion();
+extern bool modTime;                           // a mod holds the game speed right now, so Slow motion leaves it alone
+extern bool posed;                             // the camera or an exercise needs the G key: locked cars and talking wait
 extern bool chaosMoon, chaosSlow, slowAim;     // CHAOS and the guns borrow these from the World page
 
 struct Who { const char *name, *model; bool pet; };

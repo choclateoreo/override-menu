@@ -1,5 +1,5 @@
 #include "data.h"
-#include "features.h"
+#include "mods.h"
 #include "natives.h"
 #include <deque>
 
@@ -104,6 +104,7 @@ Page &gunPage() {
             choice("Damage", "Guns and fists.", &damage, {"Normal", "Double", "5 times", "One hit"}, [] {}),
             action("Remove all weapons", "Empties your weapon wheel.", [] { g::REMOVE_ALL_PED_WEAPONS(me(), true); }),
         };
+        modLinks(p, In::Guns);
     }
     return p;
 }

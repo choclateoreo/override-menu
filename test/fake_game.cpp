@@ -7,9 +7,10 @@
 #include <fstream>
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <map>
 #include <set>
-#include "../src/features.h"
+#include "../src/mods.h"
 #include "../src/natives.h"
 void scriptMain();
 
@@ -20,7 +21,7 @@ static std::set<int> blocked, blockedNow;
 static std::map<int, unsigned> team; static std::map<int, int> fights; static unsigned playerModel = joaat("player_zero"), firstModel = playerModel;
 static bool dead, padControls[400], shooting, noList, frozen, solid = true; static float camYaw, myX = 10, myY = 20, myZ = 30; static int aimed, explosions, rocketsFired;
 static bool keys[256], padMode, padKeys[400], modelsNeverLoad, missionOn, invincible, haveMarker = true;
-static std::set<int> entities;
+static std::set<int> entities, blipsMade;
 static std::set<unsigned long long> seen;
 static std::map<std::string, std::string> ini;
 static std::string textNow, lastToast; static bool isToast;
@@ -58,10 +59,12 @@ static bool exists(int e) { return e == 1 || (e >= 100 && e < 130) || (e >= 200 
 static bool wide(const char *t) { return strlen(t) > 60; }
 static void need(int e, const char *what) { if (!exists(e)) { ++fails; printf("FAIL %s used a deleted or missing thing (%d)\n", what, e); } }
 
+static std::map<unsigned long long, std::function<void()>> fakes;      // a test's own answers: fakes[id::X] = [] { ret(1); }
 unsigned long long *nativeCall() {
     ++calls; seen.insert(hash_); memset(answer, 0, sizeof answer);
     const int a0 = static_cast<int>(args[0]);
     char line[512];
+    if (const auto own = fakes.find(hash_); own != fakes.end()) { own->second(); return answer; }
     switch (hash_) {
     case id::DISABLE_CONTROL_ACTION: if (a0 == 0) blockedNow.insert(static_cast<int>(args[1])); break;
     case id::DISABLE_ALL_CONTROL_ACTIONS: for (int c = 0; c < 360; ++c) blockedNow.insert(c); break;
@@ -74,10 +77,14 @@ unsigned long long *nativeCall() {
     case id::DOES_ENTITY_EXIST: ret(exists(a0) ? 1 : 0); break;
     case id::IS_MODEL_IN_CDIMAGE: case id::IS_MODEL_A_VEHICLE: case id::IS_WEAPON_VALID: case id::IS_PED_HUMAN: case id::IS_PLAYER_PLAYING: ret(1); break;
     case id::HAS_MODEL_LOADED: ret(modelsNeverLoad ? 0 : ++modelPolls % 3 == 0); break;
+    case id::ADD_BLIP_FOR_COORD: case id::ADD_BLIP_FOR_ENTITY: blipsMade.insert(++nextEntity); ret(nextEntity); break;
+    case id::DOES_BLIP_EXIST: ret(blipsMade.count(a0) ? 1 : 0); break;
+    case id::REMOVE_BLIP: { int *b = reinterpret_cast<int *>(args[0]); if (!blipsMade.erase(*b)) { ++fails; puts("FAIL removed a blip we didn't make"); } *b = 0; break; }
+    case id::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING: *reinterpret_cast<Vec3 *>(args[3]) = vec(f(0), f(1), 30); *reinterpret_cast<float *>(args[4]) = 90; ret(1); break;
     case id::CREATE_VEHICLE: case id::CREATE_PED: case id::CREATE_OBJECT: case id::CREATE_RANDOM_PED: entities.insert(++nextEntity); ret(nextEntity); break;
     case id::DELETE_ENTITY: { int *e = reinterpret_cast<int *>(args[0]); need(*e, "delete"); if (*e < 1000) { ++fails; puts("FAIL deleted something we didn't make"); } entities.erase(*e); if (inCar == *e) inCar = 0; *e = 0; break; }
     case id::SET_ENTITY_AS_NO_LONGER_NEEDED: case id::SET_PED_AS_NO_LONGER_NEEDED: { int *e = reinterpret_cast<int *>(args[0]); entities.erase(*e); taken.erase(*e); *e = 0; break; }
-    case id::SET_PED_INTO_VEHICLE: need(static_cast<int>(args[1]), "sit"); inCar = static_cast<int>(args[1]); break;
+    case id::SET_PED_INTO_VEHICLE: need(static_cast<int>(args[1]), "sit"); if (a0 == 1) inCar = static_cast<int>(args[1]); break;
     case id::IS_PED_IN_ANY_VEHICLE: ret(a0 == 1 && inCar ? 1 : 0); break;
     case id::GET_VEHICLE_PED_IS_IN: ret(inCar); break;
     case id::GET_AMMO_IN_CLIP: *reinterpret_cast<int *>(args[2]) = 20; ret(1); break;
@@ -223,18 +230,22 @@ static void run(int n) { while (n--) SwitchToFiber(scriptFiber); }
 static std::pair<int, float> cost(int n) { int most = 0; const int from = calls; for (int i = 0; i < n; ++i) { const int c = calls; run(1); most = std::max(most, calls - c); } return {most, float(calls - from) / n}; }
 static void tap(int vk, int hold = 2) { keys[vk] = true; run(hold); keys[vk] = false; run(2); }
 static void check(bool ok, const char *what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what); if (!ok) ++fails; }
+static bool shows(const char *t) { return std::any_of(lastDrawn.begin(), lastDrawn.end(), [&](const std::string &l) { return l[0] == 'T' && l.find(t) != std::string::npos; }); }
 static int pressedItems;
 static void go(Page &p, int i) { for (int guard = 0; p.sel != i && guard < 2000; ++guard) tap(VK_DOWN); if (p.sel != i) { ++fails; printf("FAIL can't reach row %d of %s\n", i, p.title.c_str()); } }
 static void to(Page &p, const char *label) { for (int i = 0; i < static_cast<int>(p.items.size()); ++i) if (p.items[i].label == label) return go(p, i); ++fails; printf("FAIL no row %s\n", label); }
 static Page &enter(Page &p, const char *label) { to(p, label); Page *next = p.items[p.sel].link; tap(VK_RETURN); return next ? *next : p; }
 static void pick(Page &p, const char *label, int option) { to(p, label); for (int n = 0; n < 40 && *p.items[p.sel].index != option; ++n) tap(VK_RIGHT); if (p.items[p.sel].applyOnEnter) tap(VK_RETURN); }
 static void home() { while (menuOpen()) tap(VK_BACK); tap(VK_F5); }
+static const Mod *const ALL_MODS[] = {&jobsMod, &racesMod, &heistsMod, &copsMod, &empireMod, &gamesMod, &powersMod, &stuntsMod, &gadgetsMod, &stormsMod, &cameraMod, &socialMod, &wildlifeMod, &streetlifeMod, &partnerMod, &dailyMod};
+static bool isMod(Page *p) { for (const Mod *m : ALL_MODS) if (&m->page() == p) return true; return false; }
 static void crawl(Page &p) {
     for (int i = 0; i < static_cast<int>(p.items.size()); ++i) {
         go(p, i);
         const Item item = p.items[i];
         if (wide(item.hint.c_str())) { ++fails; printf("FAIL hint too long: %s\n", item.hint.c_str()); }
         ++pressedItems;
+        if (item.kind == Item::Link && isMod(item.link)) continue;      // "press <name>" does those
         if (item.kind == Item::Link) { tap(VK_RETURN); crawl(*item.link); tap(VK_BACK); }
         else if (item.kind == Item::Toggle) { tap(VK_RETURN); run(20); tap(VK_RETURN); }
         else if (item.kind == Item::Choice) { for (size_t n = 0; n <= item.options.size(); ++n) { tap(VK_RIGHT); tap(VK_RETURN); run(5); } }
@@ -247,6 +258,8 @@ static void type(const char *t) { for (; *t; ++t) tap(*t >= 'a' ? *t - 32 : *t);
 int main(int argc, char **argv) {
     const std::string mode = argc > 1 ? argv[1] : "crawl";
     setvbuf(stdout, nullptr, _IONBF, 0);
+    SetUnhandledExceptionFilter([](EXCEPTION_POINTERS *e) -> LONG { printf("FAIL crashed, code %lx at %llx\n", e->ExceptionRecord->ExceptionCode, reinterpret_cast<unsigned long long>(e->ExceptionRecord->ExceptionAddress) - reinterpret_cast<unsigned long long>(GetModuleHandle(nullptr))); void *up[24]; const int n = CaptureStackBackTrace(0, 24, up, nullptr); for (int i = 0; i < n; ++i) printf("  %llx\n", reinterpret_cast<unsigned long long>(up[i]) - reinterpret_cast<unsigned long long>(GetModuleHandle(nullptr))); ExitProcess(3); });
+    if (mode == "six" || mode == "screens") ini["ModSocialOn"] = ini["ModStreetlifeOn"] = "0";      // their messages would cover the ones looked for here
     if (mode == "slow") { modelsNeverLoad = true; ini["GodMode"] = "1"; }
     mainFiber = ConvertThreadToFiber(nullptr);
     scriptFiber = CreateFiber(1 << 20, [](void *) { scriptMain(); }, nullptr);
@@ -327,7 +340,6 @@ int main(int argc, char **argv) {
     } else if (mode == "six") {
         const unsigned FIST_ = joaat("weapon_unarmed"), PISTOL = joaat("weapon_pistol"), RPG = joaat("weapon_rpg");
         const auto count = [](char kind) { int n = 0; for (const auto &l : lastDrawn) n += l[0] == kind; return n; };
-        const auto shows = [](const char *t) { return std::any_of(lastDrawn.begin(), lastDrawn.end(), [&](const std::string &l) { return l[0] == 'T' && l.find(t) != std::string::npos; }); };
         const auto wheel_ = [&](float x, float y, int extra_ = 0) { padControls[37] = true; run(2); for (; extra_ > 0; --extra_) tap('E'); stickX = x; stickY = y; run(6); stickX = stickY = 0; run(1); };
         const auto exact = [](const std::string &t) { return std::any_of(lastDrawn.begin(), lastDrawn.end(), [&](const std::string &l) { return l[0] == 'T' && l.substr(l.rfind('\t') + 1) == t; }); };
         const auto drop = [] { padControls[37] = false; run(3); };
@@ -430,6 +442,20 @@ int main(int argc, char **argv) {
         while (menuOpen()) tap(VK_BACK);
         padMode = true; padKeys[206] = padKeys[190] = true; run(2); padKeys[206] = padKeys[190] = false; run(2); check(menuOpen(), "controller opens it");
         const int was = mainPage().sel; padKeys[187] = true; run(2); padKeys[187] = false; run(2); check(mainPage().sel == was + 1, "D-pad moves"); padKeys[202] = true; run(2); padKeys[202] = false; run(2); check(!menuOpen(), "B closes");
+    } else if (mode == "press") {              // every row of one mod, twice on foot and once in a car, then nothing may be left
+        const std::string want = argc > 2 ? argv[2] : "";
+        for (const Mod *m : ALL_MODS) {
+            if (want != m->label) continue;
+            if (m->where == In::Six) { tap(VK_F5); enter(enter(mainPage(), "GTA 6 mode"), "GTA 6 mode"); while (menuOpen()) tap(VK_BACK); }
+            for (int round = 0; round < 2; ++round) { inCar = round ? 200 : 0; menuShow(m->page()); run(2); crawl(m->page()); while (menuOpen()) tap(VK_BACK); for (int k : {'E', 'R', 'T', 'G'}) { run(40); tap(k); } }
+            missionOn = true; run(5); missionOn = false; check(entities.empty(), "a mission clears everything it made"); check(blipsMade.empty(), "and its blips"); for (int e : entities) printf("  left: %d\n", e);
+            check(timeScale == 1 && gravity == 0 && !frozen && solid, "time, gravity and you are normal");
+            tap(VK_F5); enter(mainPage(), "Turn everything off"); while (menuOpen()) tap(VK_BACK); inCar = 0; run(200); const auto [most, usual] = cost(120); printf("idle: %.0f calls a frame, %d at most\n", usual, most); check(entities.empty() && blipsMade.empty(), "off means nothing left");
+        }
+        check(pressedItems > 3, "pressed it all");
+    } else if (mode == "budget") {
+        run(300); const auto [m0, off] = cost(200); tap(VK_F5); enter(enter(mainPage(), "GTA 6 mode"), "GTA 6 mode"); while (menuOpen()) tap(VK_BACK); run(300); const auto [m1, on] = cost(600); printf("calls a frame: %.0f off, %.0f with GTA 6 mode, %d at most\n", off, on, m1); check(off < 40 && on < 220 && m0 < 200, "cheap enough every frame");
+#include <mod_tests.h>
 #if __has_include("extra_test.h")
 #include "extra_test.h"
 #endif

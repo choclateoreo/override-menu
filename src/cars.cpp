@@ -1,5 +1,5 @@
 #include "data.h"
-#include "features.h"
+#include "mods.h"
 #include "natives.h"
 #include <algorithm>
 #include <set>
@@ -153,7 +153,7 @@ Page &carPage() {
             toggle("Spawn fully upgraded", "Every car you spawn comes maxed out.", &upgraded),
             link("Newest online cars", "The latest GTA Online cars your game has.", &newestPage()),
         };
-        crashItems(p); garageItems(p);
+        crashItems(p); garageItems(p); modLinks(p, In::Cars);
         for (int c = 0; c < static_cast<int>(std::size(CLASSES)); ++c) p.items.push_back(link(CLASSES[c], "Story and online, A to Z.", &classPage(c)));
     }
     return p;

@@ -1,0 +1,43 @@
+    } else if (mode == "gadgets") {
+        static int armor, ignore, engine = 1; static Vec3 cam = vec(10, 0, 40);
+        fakes[id::GET_GAMEPLAY_CAM_COORD] = [] { ret(cam); };
+        fakes[id::GET_GAMEPLAY_CAM_ROT] = [] { ret(vec(-15, 0, 0)); };
+        fakes[id::HAS_ENTITY_CLEAR_LOS_TO_ENTITY] = [] { ret(1); };
+        fakes[id::SET_PED_ARMOUR] = [] { armor = static_cast<int>(args[1]); };
+        fakes[id::SET_POLICE_IGNORE_PLAYER] = [] { ignore = args[1] != 0; };
+        fakes[id::SET_VEHICLE_ENGINE_ON] = [] { engine = args[1] != 0; };
+        fakes[id::IS_VEHICLE_SEAT_FREE] = [] { ret(0); };
+        fakes[id::SET_PED_INTO_VEHICLE] = [] { if (args[0] == 1) inCar = static_cast<int>(args[1]); };      // the pilot sitting down is not you
+        fakes[id::SET_ENTITY_COORDS_NO_OFFSET] = [] { if (args[0] == 1) { myX = f(1); myY = f(2); myZ = f(3); } };      // moving the plane or crate is not moving you
+        tap(VK_F5); check(menuOpen(), "menu opens");
+        Page &w = enter(mainPage(), "Weapons"), &p = enter(w, "Gadgets");
+        const auto use = [&](const char *row, int frames_) { to(p, row); tap(VK_RETURN); run(frames_); };
+        run(5); check(entities.empty() && blipsMade.empty() && !explosions, "nothing happens on its own");
+        use("Airstrike", 400); check(explosions >= 6 && entities.empty(), "airstrike hits and the plane leaves");
+        int before = explosions; use("Airstrike", 5); check(explosions == before, "cooldown holds"); pick(p, "Gadget", 1); run(3); check(shows("Airstrike in "), "cooldown is shown"); pick(p, "Gadget", 0);
+        use("Sky laser", 500); check(explosions > before, "laser burns");
+        use("Auto turret", 30); check(entities.size() == 1, "turret placed");
+        rocketsFired = 0; run(100); check(!rocketsFired, "turret leaves bystanders alone");
+        fakes[id::IS_PED_IN_COMBAT] = [] { ret(static_cast<int>(args[0]) == 101 ? 1 : 0); };
+        run(100); check(rocketsFired > 0, "turret shoots an attacker");
+        use("Guard drone", 60); use("Attack helicopter", 60); check(entities.size() == 3 && blipsMade.size() == 1, "helicopter arrives");
+        run(4200); check(entities.size() == 1 && blipsMade.empty(), "helicopter leaves");
+        use("Sticky charge", 2); before = explosions; while (menuOpen()) tap(VK_BACK); tap('T'); check(explosions == before + 1, "T sets off charges"); tap(VK_F5); enter(enter(mainPage(), "Weapons"), "Gadgets");
+        stars = 3; use("Smoke screen", 5); check(!stars, "smoke loses the police");
+        use("Supply drop", 30); check(blipsMade.size() == 1, "crate has a blip"); run(500);
+        check(armor == 100 && blipsMade.empty(), "crate picked up");
+        use("Shield bubble", 800);
+        use("EMP blast", 5); check(!engine, "engines stop"); run(700); check(engine, "engines come back");
+        fakes[id::IS_VEHICLE_SEAT_FREE] = [] { ret(1); }; to(p, "No waiting"); tap(VK_RETURN); use("EMP blast", 700); check(!engine, "parked cars stay off"); to(p, "No waiting"); tap(VK_RETURN); fakes[id::IS_VEHICLE_SEAT_FREE] = [] { ret(0); };
+        use("Decoy", 10); check(ignore == 1, "police ignore you"); run(1400); check(!ignore, "and stop ignoring");
+        inCar = 200; mySpeed = carSpeed = 20; before = explosions; use("Mine layer", 300); check(explosions > before, "a mine goes off"); inCar = 0; run(60);
+        to(p, "No waiting"); tap(VK_RETURN);
+        while (menuOpen()) tap(VK_BACK);
+        tap(VK_F5); enter(enter(mainPage(), "Weapons"), "Gadgets"); pick(p, "Gadget", 1); while (menuOpen()) tap(VK_BACK);
+        before = explosions; padControls[25] = true; run(3); check(shows("Call an airstrike"), "aiming offers it"); tap('E'); padControls[25] = false; run(400); check(explosions > before, "aim and press works");
+        tap(VK_F5); enter(enter(mainPage(), "Weapons"), "Gadgets");
+        use("Decoy", 5); use("Supply drop", 5); use("Attack helicopter", 5); use("EMP blast", 5); use("Sticky charge", 2);
+        missionOn = true; run(5); check(entities.empty() && blipsMade.empty() && !ignore && engine, "a mission clears everything");
+        use("Auto turret", 10); check(entities.empty(), "nothing during a mission"); missionOn = false; run(5);
+        use("Supply drop", 5); dead = true; run(5); check(entities.empty() && blipsMade.empty(), "dying clears it"); dead = false; run(5);
+        use("Decoy", 5); home(); to(mainPage(), "Turn everything off"); tap(VK_RETURN); run(10); check(entities.empty() && blipsMade.empty() && !ignore, "turn everything off clears it");

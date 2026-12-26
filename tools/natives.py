@@ -9,11 +9,12 @@ for i in range(struct.unpack_from('<I', blob, 16)[0]):
 db = json.load(urllib.request.urlopen('https://raw.githubusercontent.com/alloc8or/gta5-nativedb-data/master/natives.json'))
 names = {v['name'].lstrip('_'): (int(k, 16), v) for ns in db.values() for k, v in ns.items()}
 used = set()
-for f in [*(root/'src').glob('*.cpp'), *(root/'private').glob('*.cpp')]:
+for f in [*(root/'src').glob('*.cpp'), *(root/'private').glob('*.cpp'), *(root/'src').glob('mod*.h')]:
     used |= set(re.findall(r'\bg::([A-Z][A-Z0-9_]+)\s*\(', f.read_text('utf-8')))
-used |= set(re.findall(r'\bid::([A-Z][A-Z0-9_]+)', (root/'test/fake_game.cpp').read_text('utf-8')))   # the pretend game answers these
+used |= set(re.findall(r'\bid::([A-Z][A-Z0-9_]+)', (root/'test/fake_game.cpp').read_text('utf-8') + ''.join(f.read_text('utf-8') for f in (root/'test/mods').glob('*.h'))))   # the pretend game answers these
 ctype = lambda t: {'float': 'float', 'BOOL': 'bool', 'const char*': 'const char*', 'Vector3': 'Vec3', 'void': 'void',
                    'Hash': 'unsigned', 'int*': 'int*', 'float*': 'float*', 'Any*': 'void*', 'Vector3*': 'Vec3*'}.get(t, 'int*' if t.endswith('*') else 'int')
+if '--all' in sys.argv: used = {n for n, (h, v) in names.items() if h in table and not n[0].isdigit() and (table[h][1] == 255 or table[h][0] <= len(v['params']) <= table[h][1])}      # while writing something new
 out, ids, bad = [], [], []
 for n in sorted(used):
     if n not in names: bad.append(n + ': no such native'); continue

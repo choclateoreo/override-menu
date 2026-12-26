@@ -1,4 +1,4 @@
-#include "features.h"
+#include "mods.h"
 #include "natives.h"
 #include <algorithm>
 #include <cmath>
@@ -12,7 +12,7 @@ static const char *FILTERS[] = {nullptr, "NG_filmnoir_BW01", "hud_def_desat_cold
 static int weather, hour = 12, slow, traffic, walkers, filter, filterId = -1;
 static bool stopClock, clockStopped, moon, fastDays, quake, quaking, meteors, hole, holeOpen, hideHud, bigMap, bigMapOn, thermal, radio, snowGround;
 static Vec3 holeAt;
-bool chaosMoon, chaosSlow, slowAim;
+bool chaosMoon, chaosSlow, slowAim, modTime;
 
 void setWeather(const char *name) {
     if (!name) name = WEATHER[weather];
@@ -57,7 +57,7 @@ void worldTick() {
     const auto now = nowMs();
     if (stopClock || clockStopped) g::PAUSE_CLOCK(clockStopped = stopClock);
     if (fastDays && !stopClock && now > nextMinute) { nextMinute = now + 60; g::ADD_TO_CLOCK_TIME(0, 2, 0); }
-    if (slow && !chaosSlow && !slowAim) applySlowMotion();
+    if (slow && !chaosSlow && !slowAim && !modTime) applySlowMotion();
     static const float CROWD[] = {1, 0, 0.3f, 2.5f};
     if (traffic) { const float t = CROWD[traffic]; g::SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(t); g::SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(t); g::SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(t); }
     if (walkers) { const float w = CROWD[walkers]; g::SET_PED_DENSITY_MULTIPLIER_THIS_FRAME(w); g::SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME(w, w); }
@@ -107,6 +107,7 @@ Page &worldPage() {
             action("Next song", "Skips to the next track.", [] { g::SKIP_RADIO_FORWARD(); }),
             toggle("Hide the HUD", "Clean screen for videos. The menu still shows.", &hideHud), toggle("Big map", "Makes the corner map larger.", &bigMap),
         };
+        modLinks(p, In::World);
     }
     p.open = [](Page &) { hour = g::GET_CLOCK_HOURS(); };
     return p;

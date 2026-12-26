@@ -1,5 +1,5 @@
 #include "menu.h"
-#include "features.h"
+#include "mods.h"
 #include "natives.h"
 #include <algorithm>
 #include <cmath>
@@ -237,7 +237,7 @@ void menuDraw() {
 void frame() {
     if (extra) extra->tick();                  // first, so what it draws sits behind the menu
     const double began = exactMs();
-    playerTick(); bodyTick(); carTick(); garageTick(); crashTick(); gunTick(); peopleTick(); lifeTick(); sixTick(); worldTick(); chaosTick();
+    playerTick(); bodyTick(); carTick(); garageTick(); crashTick(); gunTick(); peopleTick(); lifeTick(); sixTick(); modsTick(); worldTick(); chaosTick();
     // Once a minute, note how long all of that takes, so slowness can be seen from outside the game.
     static double total = 0, worst = 0;
     static int count = 0;

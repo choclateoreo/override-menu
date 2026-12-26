@@ -1,7 +1,9 @@
 #!/bin/sh
-# Runs every offline test at once. Use after build.bat.
+# Runs every offline test, a few at a time. Use after build.bat.
 cd "$(dirname "$0")/.."
-modes="crawl chaos slow switch real fight tricks six"; [ -f test/extra_test.h ] && modes="$modes look"
-for m in $modes; do (timeout 100 ./build/test.exe $m > build/t_$m.txt 2>&1 || echo "FAIL $m stopped with $?" >> build/t_$m.txt) & done
-timeout 50 ./build/test.exe screens build/shots > build/t_screens.txt 2>&1 || echo "FAIL screens" >> build/t_screens.txt
-wait; grep -hE 'FAIL|failed|pressed ' build/t_*.txt | sort | uniq -c | sort -rn | head -${1:-40}
+rm -f build/t_*.txt
+{ for m in crawl chaos slow switch real fight tricks six budget jobs races heists cops empire games powers stunts gadgets storms camera social wildlife streetlife partner daily; do echo "$m"; done
+  [ -f test/extra_test.h ] && echo look; echo "screens build/shots"
+  for m in "Jobs" "Street races" "Heists" "Be a cop" "Businesses" "Minigames" "Superpowers" "Stunts and drifting" "Gadgets" "Storms" "Camera" "Social media" "Wildlife" "Street life" "Partner" "Daily life"; do echo "press '$m'"; done
+} | tr '\n' '\0' | xargs -0 -P 8 -I{} sh -c 'n=$(echo "$1" | tr -dc a-zA-Z0-9); eval "timeout 100 ./build/test.exe $1" > "build/t_$n.txt" 2>&1 || echo "FAIL $n stopped with $?" >> "build/t_$n.txt"' _ {}
+grep -hE 'FAIL|failed|pressed |calls a frame' build/t_*.txt | sort | uniq -c | sort -rn | head -${1:-70}

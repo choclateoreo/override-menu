@@ -1,0 +1,22 @@
+    } else if (mode == "partner") {
+        static int health = 500, wanted = 0;
+        fakes[id::GET_ENTITY_HEALTH] = [] { ret(health); };
+        fakes[id::GET_ENTITY_COORDS] = [] { ret(vec(10, 20, 30)); };
+        fakes[id::GET_PLAYER_WANTED_LEVEL] = [] { ret(wanted); };
+        tap(VK_F5); Page &six = enter(mainPage(), "GTA 6 mode"); enter(six, "GTA 6 mode"); Page &p = enter(six, "Partner");
+        const auto press = [&](const char *row) { to(p, row); tap(VK_RETURN); run(60); };
+        const auto close = [] { while (menuOpen()) tap(VK_BACK); };
+        press("High five"); check(lastToast.find("first") != std::string::npos && entities.empty(), "orders need a partner");
+        press("Call your partner"); check(!entities.empty() && blipsMade.size() == 1, "partner is made, with a blip");
+        run(2500); check(lastToast.find("is here") != std::string::npos, "they arrive");
+        press("Wait or follow"); check(lastToast.find("waiting") != std::string::npos, "they wait");
+        press("Wait or follow"); check(lastToast.find("with you") != std::string::npos, "they follow");
+        close(); health = 110; run(60); check(lastToast.find("is down") != std::string::npos, "they go down");
+        tap('E', 4); health = 500; run(30); check(lastToast.find("back on") != std::string::npos && ini["ModPartnerTrust"] == "2", "helping them up builds trust");
+        run(7600); check(std::atoi(ini["ModPartnerTrust"].c_str()) > 2, "time together builds trust");
+        tap(VK_F5); enter(enter(mainPage(), "GTA 6 mode"), "Partner");
+        press("Send them home"); check(entities.empty() && blipsMade.empty(), "sent home, nothing left");
+        press("Call your partner"); run(2500); missionOn = true; run(30); missionOn = false; check(entities.empty() && blipsMade.empty(), "a mission clears it");
+        press("Call your partner"); run(2500); dead = true; run(30); dead = false; check(entities.empty() && blipsMade.empty(), "dying clears it");
+        press("Call your partner"); run(2500); close(); tap(VK_F5); to(mainPage(), "Turn everything off"); tap(VK_RETURN); run(60);
+        check(entities.empty() && blipsMade.empty(), "Turn everything off clears it");

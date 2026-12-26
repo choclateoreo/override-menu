@@ -1,4 +1,4 @@
-#include "features.h"
+#include "mods.h"
 #include "natives.h"
 #include <algorithm>
 #include <cmath>
@@ -145,7 +145,7 @@ Page &playerPage() {
             choice("Add money", "Goes to the character you're playing. Saved with your game.", &cash,
                    {"$10,000", "$100,000", "$1 million", "$10 million", "$100 million"}, giveMoney, true),
         };
-        bodyItems(p);
+        bodyItems(p); modLinks(p, In::Player);
     }
     return p;
 }

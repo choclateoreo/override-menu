@@ -1,5 +1,6 @@
-#include "features.h"
+#include "mods.h"
 #include "natives.h"
+#include <algorithm>
 #include <set>
 
 struct Saved { std::string key; bool *on; bool keep; };
@@ -50,6 +51,11 @@ static Page &everythingPage() {
     return p;
 }
 
+static Page &funPage() {
+    static Page p;
+    if (p.items.empty()) { p.title = "Jobs and games"; modLinks(p, In::Fun); }
+    return p;
+}
 Page &mainPage() {
     static Page p;
     p.title = std::string("Story mode menu ") + VERSION;
@@ -62,6 +68,7 @@ Page &mainPage() {
             link("World", "Weather, time, disasters, traffic.", &worldPage()),
             link("Teleport", "Your marker, famous places, your own spots.", &teleportPage()),
             link("GTA 6 mode", "The wheel, trunk, six stars, talking to people, fuel.", &sixPage()),
+            link("Jobs and games", "Races, heists, police work, businesses, zombies.", &funPage()),
             link("Build", "Ramps, loops and giant balls.", &buildPage()),
             link("Search everything", "Find any feature or car by name. Needs a keyboard.", &everythingPage()),
             action(chaosLeft() ? "STOP THE CHAOS" : "CHAOS", chaosLeft() ? "Puts everything back to normal." : "Pure nonsense. You can't die while it runs.", chaosToggle),
@@ -71,8 +78,10 @@ Page &mainPage() {
                 settingsSave(); cheatsOff(); toast("Everything is off.");
             }),
         };
-        page.items[9].danger = true;
-        if (extra) page.items.insert(page.items.begin() + 8, link(extra->label, extra->hint, &extra->page()));
+        std::find_if(page.items.begin(), page.items.end(), [](const Item &i) { return i.kind == Item::Action; })->danger = true;
+        Page more; modLinks(more, In::Main);
+        page.items.insert(page.items.begin() + 9, more.items.begin(), more.items.end());
+        if (extra) page.items.insert(page.items.begin() + 9, link(extra->label, extra->hint, &extra->page()));
         if (const auto found = updateReady(); !found.empty())
             page.items.insert(page.items.begin(), action("New version ready: " + found, "Close GTA and it installs by itself.", [] { toast("Close GTA and it installs by itself."); }));
     };
@@ -80,7 +89,7 @@ Page &mainPage() {
 }
 
 void scriptMain() {
-    playerPage(); carPage(); gunPage(); teleportPage(); worldPage(); peoplePage(); buildPage(); sixPage();   // loads the saved settings
+    playerPage(); carPage(); gunPage(); teleportPage(); worldPage(); peoplePage(); buildPage(); sixPage(); modsLoad();   // loads the saved settings
     if (extra) extra->page();
     while (g::IS_SCREEN_FADED_OUT()) scriptWait(100);
     checkForUpdate();

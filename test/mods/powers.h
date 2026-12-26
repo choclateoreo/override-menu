@@ -1,0 +1,34 @@
+    } else if (mode == "powers") {
+        static std::set<int> ice; static int hurt, pushed; static float defense = 1, rate = 1; static bool proof;
+        fakes[id::FREEZE_ENTITY_POSITION] = [] { if (args[1]) ice.insert(static_cast<int>(args[0])); else ice.erase(static_cast<int>(args[0])); };
+        fakes[id::APPLY_DAMAGE_TO_PED] = [] { ++hurt; };
+        fakes[id::SET_ENTITY_VELOCITY] = [] { ++pushed; };
+        fakes[id::IS_ENTITY_A_PED] = [] { ret(static_cast<int>(args[0]) < 200 ? 1 : 0); };
+        fakes[id::SET_PLAYER_WEAPON_DEFENSE_MODIFIER] = [] { defense = f(1); };
+        fakes[id::SET_PED_MOVE_RATE_OVERRIDE] = [] { rate = f(1); };
+        fakes[id::SET_ENTITY_PROOFS] = [] { proof = args[4] != 0; };
+        camYaw = -90;
+        run(30); const float idle = cost(100).second;
+        tap(VK_F5); check(menuOpen(), "menu opens");
+        Page &p = enter(enter(mainPage(), "Player"), "Superpowers");
+        const auto use = [&](int power) { home(); Page &q = enter(enter(mainPage(), "Player"), "Superpowers"); pick(q, "Power", power); while (menuOpen()) tap(VK_BACK); };
+        const auto fire = [&](int n) { padControls[25] = padControls[24] = true; run(n); padControls[25] = padControls[24] = false; run(2); };
+        check(p.items.size() == 5, "all the rows are there");
+        use(1); fire(60); check(hurt > 0 && pushed > 0, "laser eyes burn and push");
+        use(3); pushed = 0; fire(20); check(pushed > 0, "force push throws people");
+        use(6); hurt = 0; fire(40); check(hurt > 0, "lightning hits");
+        use(2); run(20); pushed = 0; tap('E'); run(20); check(pushed > 5, "telekinesis carries"); tap('E'); run(5); pushed = 0; run(20); check(pushed == 0, "and throws");
+        use(5); run(20); tap('T'); run(20); check(!ice.empty(), "time freezes"); tap('T'); check(ice.empty(), "and starts again");
+        tap('T'); run(20); dead = true; run(10); check(ice.empty(), "death unfreezes"); dead = false; run(5);
+        tap('T'); run(20); use(0); run(5); check(ice.empty(), "changing power unfreezes");
+        use(9); run(20); tap('E'); run(150); check(!blipsMade.empty() && !fights.empty(), "mind control fights for you"); tap('G'); run(5); check(blipsMade.empty(), "and lets go");
+        tap('E'); run(20); missionOn = true; run(10); check(blipsMade.empty(), "a mission lets go"); missionOn = false; run(5);
+        use(7); pushed = 0; tap('T'); check(pushed == 1 && proof, "grapple leap is safe to land");
+        home(); { Page &q = enter(enter(mainPage(), "Player"), "Superpowers"); to(q, "Hulk mode"); tap(VK_RETURN); to(q, "Speedster"); tap(VK_RETURN); }
+        while (menuOpen()) tap(VK_BACK);
+        padControls[21] = true; run(20); check(defense < 1 && rate > 1 && timeScale < 1, "hulk and speedster are on");
+        padControls[21] = false; run(5); check(rate == 1 && timeScale == 1, "speed ends when you stop running");
+        use(5); tap('T'); padControls[21] = true; run(5);
+        home(); enter(mainPage(), "Turn everything off"); while (menuOpen()) tap(VK_BACK); run(30);
+        check(ice.empty() && blipsMade.empty() && entities.empty() && defense == 1 && rate == 1 && timeScale == 1 && !proof, "everything off puts it all back");
+        check(cost(100).second <= idle + 1, "costs almost nothing when off");

@@ -18,6 +18,13 @@ Windows may say "Windows protected your PC", because the file isn't signed. Clic
 
 ## What's in it
 - **GTA 6 mode:** one switch for a weapon and item wheel, two pistols and two long guns on you with the rest in your trunk, walking up to people to talk, robbing, grabbing and tying people up, witnesses, six stars, police who remember your face, clothes, car and gun, picking locks and hot-wiring, store robberies with a panic button and a safe, crouching, and fuel. A fan-made imitation, not the real thing
+- **More in GTA 6 mode:** a partner who rides, fights and robs with you, people who film you and make you go viral, street scenes that pop up around you, wildlife with hunting and an animal photo list, and daily life with food, sleep and a gym
+- **Jobs and games:** taxi, pizza, paramedic and courier jobs, street races with bets, bank and truck heists, police work, businesses that earn money, zombie waves, demolition derby and more minigames
+- **Superpowers:** laser eyes, telekinesis, freeze time, mind control, and more
+- **Stunts and drifting:** drift and stunt scores, nitro, driving on walls, neon
+- **Gadgets:** airstrikes, turrets, sticky charges, a guard drone, supply drops
+- **Storms:** hurricanes, tornadoes, sandstorms, heat waves
+- **Camera:** bodycam, movie camera, drone, photo mode, news helicopter, top down
 - **Player:** god mode, fly through everything, turn into animals and aliens, invisible, never wanted, super jump, moves, walks, money
 - **Realistic crashes:** deep dents where you hit, parts that rip off, and engines that die
 - **Realistic people:** everyone has a personality. They chat, film trouble, help the hurt, get out and argue after a crash, and mind being stared at
@@ -39,7 +46,7 @@ Windows may say "Windows protected your PC", because the file isn't signed. Clic
 Needs the Visual Studio 2026 C++ Build Tools and Python. Unzip the [ScriptHookV-CE 0.2.0](https://github.com/L3Hong/ScriptHookV-CE/releases/tag/v0.2.0) source into `vendor\shv-ce\source` and the Enhanced zip into `vendor\shv-ce\enhanced`, then run `tools\build-hook.bat`, `build.bat` and `package.bat`.
 
 - `python tools/natives.py` must pass after adding any `g::` call. It checks each one against the hook's table.
-- `sh test/all.sh` runs the menu inside a pretend GTA and presses every button.
+- `sh test/all.sh` runs the menu inside a pretend GTA and presses every button. Each `src/mod_<name>.cpp` has its own test in `test/mods`.
 - `test/switch.py` and `test/update.py` test setup and updates on a copy of the game.
 
 ## Credits

@@ -14,7 +14,7 @@ static constexpr struct { float x, y, z, sx, sy, sz; } STORES[] = {       // the
 static int here = -1, clerk; static float panic; static bool robbing, called, quietly; static unsigned long long started, shouted, emptied[std::size(STORES)];
 static Dial dial; static int turns; static bool cracking;
 
-bool inStore() { return here >= 0; }
+bool inStore() { return here >= 0 && (robbing || called); }
 void storeStop() { if (cracking) { cracking = false; g::CLEAR_PED_TASKS(me()); } robbing = called = false; here = -1; clerk = 0; }
 static void safeTick(float dt, Vec3 mine) {
     const auto &s = STORES[here];

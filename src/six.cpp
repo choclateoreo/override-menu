@@ -1,7 +1,7 @@
 // GTA 6 mode: the wheel with items, two rifles and two pistols on you and the rest in your trunk, talking to people,
 // six stars with witnesses and a description, crouching, and fuel. One switch turns all of it on or off. Pauses in missions.
 #include "data.h"
-#include "features.h"
+#include "mods.h"
 #include "natives.h"
 #include "six.h"
 #include "six_art.h"
@@ -225,7 +225,6 @@ static bool picture(const std::string &icon, float x, float y, float h) {       
     return true;
 }
 static std::string upper(std::string s) { for (char &c : s) if (c >= 'a' && c <= 'z') c -= 32; return s; }
-static std::string money(int n) { std::string s = std::to_string(std::max(0, n)); for (int i = static_cast<int>(s.size()) - 3; i > 0; i -= 3) s.insert(i, ","); return "$" + s; }
 static void ammoText(unsigned gun, float x, float y, float size) {                       // in the gun, then the rest a little darker
     int in = 0;
     g::GET_AMMO_IN_CLIP(me(), gun, &in);
@@ -501,7 +500,7 @@ static int talkTo(unsigned long long t) {      // who you're talking to, 0: nobo
     const float speed = g::GET_ENTITY_SPEED(me());
     if (speed > 0.4f) moved = t;
     if (last && (!g::DOES_ENTITY_EXIST(last) || distanceTo(last) > 3.5f)) last = 0;      // step away and back to talk again
-    const bool busy = speed > 2.2f || held(25) || atLockedCar() || g::IS_PED_IN_MELEE_COMBAT(me()) || g::IS_PED_RAGDOLL(me()) || g::IS_PED_SWIMMING(me()) || g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID()) > 1 || !g::IS_PLAYER_CONTROL_ON(g::PLAYER_ID());
+    const bool busy = posed || speed > 2.2f || held(25) || atLockedCar() || g::IS_PED_IN_MELEE_COMBAT(me()) || g::IS_PED_RAGDOLL(me()) || g::IS_PED_SWIMMING(me()) || g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID()) > 1 || !g::IS_PLAYER_CONTROL_ON(g::PLAYER_ID());
     if (talking) {
         if (busy || !g::DOES_ENTITY_EXIST(talking) || g::IS_PED_DEAD_OR_DYING(talking, true) || distanceTo(talking) > 3.2f || t > talkUntil || upset(talking)) { last = talking; stopTalking(); }
         return talking;
@@ -738,9 +737,12 @@ static void everythingBack() {
     for (const auto &e : met) forget(e.first);
     met.clear(); witness.ped = 0; sixCloseFile(); starsWere = g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID());
 }
+static bool running;
+bool sixIsOn() { return running; }
 void sixTick() {
     static bool was = false; static int day = -1;
     const bool on = six && !g::GET_MISSION_FLAG() && !chaosLeft() && !g::IS_CUTSCENE_PLAYING() && !g::IS_PLAYER_DEAD(g::PLAYER_ID());
+    running = on;
     if (!on) { if (was) { was = false; everythingBack(); } return; }
     if (g::IS_PAUSE_MENU_ACTIVE()) return wheelClose(false);
     if (!was) { was = true; g::REQUEST_CLIP_SET("move_ped_crouched"); g::REQUEST_CLIP_SET("move_ped_crouched_strafing"); starsWere = g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID()); }
@@ -794,6 +796,7 @@ Page &sixPage() {
             toggle("Crouch", "Real crouching instead of the sneaky walk.", &crouchOn),
             toggle("Fuel", "Fill up now and then. A tank lasts over half an hour.", &fuelOn),
         };
+        modLinks(p, In::Six);
         whenOff(everythingBack);
     }
     return p;
