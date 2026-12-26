@@ -8,11 +8,11 @@ A story mode menu for **GTA V Enhanced 1.0.1158.16** on PC. Clean list, keyboard
 1. Download **[OVERRIDE-DOUBLE-CLICK-ME.exe](https://github.com/choclateoreo/override-menu/releases/latest/download/OVERRIDE-DOUBLE-CLICK-ME.exe)**.
 2. Close GTA and double-click the file. It finds the game, backs up your saves to Documents, and adds the menu. If it can't find GTA, it shows you what to click.
 3. In the Rockstar launcher, Settings > General: turn BattlEye **off**.
-4. Start GTA, pick **STORY**, then press **F5** (controller: hold RB and press D-pad right).
+4. Start GTA, pick **STORY**, then press **F5** (controller: hold RB for one second, or RB + D-pad right).
 
 Windows may say "Windows protected your PC", because the file isn't signed. Click **More info**, then **Run anyway**.
 
-**Updates:** open **GTA Menu On-Off** on your desktop. It gets the newest version by itself.
+**Updates:** automatic. The menu looks for a new version each time you start story mode, and puts it in after you close GTA. Opening **GTA Menu On-Off** on your desktop checks too.
 
 **Before GTA Online:** open **GTA Menu On-Off**, switch to ONLINE, then turn BattlEye back **on**.
 
@@ -28,6 +28,7 @@ Windows may say "Windows protected your PC", because the file isn't signed. Clic
 ## If something breaks
 - Nothing happens on F5: look at `ScriptHookV-CE.log` in the game folder. After a GTA update the menu stops loading until it's updated too.
 - **Switching characters:** close the menu, then hold Alt, or D-pad down on a controller. On a keyboard, Alt closes the menu for you. The game itself won't let you switch on a mission or with wanted stars. F5 alone opens the menu instead of switching to Michael.
+- Holding RB does nothing in a car: stop first. RB is the handbrake while you drive.
 - An online car vanishes: `OnlineCarSwitch=-1` in `Override.ini` (game folder) means the menu couldn't find the game's switch for them.
 - A save is broken: copy your files from `Documents\OVERRIDE save backups` to `Documents\Rockstar Games\GTAV Enhanced\Profiles`.
 

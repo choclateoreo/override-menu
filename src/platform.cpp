@@ -3,6 +3,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include "hook.h"
+#include <utility>
 
 void scriptMain();
 static HMODULE self;
@@ -38,6 +39,23 @@ std::string settingRead(const char *key) {
 }
 void settingWrite(const char *key, const std::string &value) {
     WritePrivateProfileStringW(L"Override", wide(key).c_str(), wide(value).c_str(), iniPath().c_str());
+}
+
+// Runs our On-Off app, unseen. It looks for a newer version and puts it in once this game has closed.
+void startUpdater() {
+    static bool done = false;
+    if (std::exchange(done, true)) return;
+    const std::wstring folder = iniPath().substr(0, iniPath().find_last_of(L'\\')), app = folder + L"\\OVERRIDE On-Off.exe";
+    if (GetFileAttributesW(app.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    std::wstring line = L"\"" + app + L"\" autoupdate --game \"" + folder + L"\" --until " + std::to_wstring(GetCurrentProcessId());
+    STARTUPINFOW start{sizeof start};
+    PROCESS_INFORMATION made{};
+    // The game's launcher may end everything the game started, so step out of its group where that's allowed.
+    for (DWORD flags : {CREATE_BREAKAWAY_FROM_JOB, 0})
+        if (CreateProcessW(app.c_str(), line.data(), nullptr, nullptr, FALSE, flags, nullptr, folder.c_str(), &start, &made)) {
+            CloseHandle(made.hThread); CloseHandle(made.hProcess);
+            return;
+        }
 }
 
 using Byte = unsigned char;

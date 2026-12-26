@@ -1,5 +1,5 @@
 // OVERRIDE setup and online/offline switch. Double-click: finds GTA, backs up saves, adds the menu. After that it turns the menu on and off.
-// Also: Switch.exe on|off|status|remove|update [--game "folder"] [--saves "folder"] prints the result, for testing.
+// Also: Switch.exe on|off|status|remove|update|autoupdate [--game "folder"] [--saves "folder"] prints the result, for testing.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -17,7 +17,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("OVERRIDE")]
 [assembly: AssemblyProduct("OVERRIDE story mode menu")]
-[assembly: AssemblyVersion("1.2.1.0")]
+[assembly: AssemblyVersion("1.2.2.0")]
 
 class Problem : Exception { public Problem(string text) : base(text) { } }
 
@@ -77,7 +77,16 @@ static partial class Mod {
         }
         return Directory.Exists(target) ? " Saves backed up to Documents\\OVERRIDE save backups." : "";
     }
-    public static string TurnOn(string game) {
+    // A quiet update and a button press must never mix, or menu files could be left behind before you go Online.
+    static string Alone(Func<string> job) {
+        using (var turn = new Mutex(false, "OVERRIDE menu files")) {
+            try { if (!turn.WaitOne(20000)) throw new Problem("The menu is still updating. Try again in a moment."); } catch (AbandonedMutexException) { }
+            try { return job(); } finally { turn.ReleaseMutex(); }
+        }
+    }
+    public static string TurnOn(string game) { return Alone(() => TurnOnNow(game)); }
+    public static string TurnOff(string game) { return Alone(() => TurnOffNow(game)); }
+    static string TurnOnNow(string game) {
         NotRunning();
         var exe = Path.Combine(game, Exe);
         if (!File.Exists(exe)) throw new Problem("GTA V Enhanced isn't in that folder.");
@@ -104,12 +113,14 @@ static partial class Mod {
     }
     // Run by a freshly downloaded version: replaces the old one, and leaves the menu on or off as it was.
     public static string Update(string game) {
-        NotRunning();
-        if (IsOn(game)) return TurnOn(game);
-        CopyApp(game);
-        return "Updated.";
+        return Alone(() => {
+            NotRunning();
+            if (IsOn(game)) return TurnOnNow(game);
+            CopyApp(game);
+            return "Updated.";
+        });
     }
-    public static string TurnOff(string game) {
+    static string TurnOffNow(string game) {
         NotRunning();
         ExtraOff(game);
         // Without Override.asi, any loader in there belongs to another mod. It's last in Files, so a half-done removal can be finished.
@@ -141,8 +152,10 @@ static partial class Mod {
 }
 
 // Looks for a newer release on GitHub. Only in builds that say where to look (update.txt).
-static class Updates {
+static partial class Updates {
     public static string Feed;
+    // A build can get its updates from somewhere else.
+    static partial void Other(Version mine, ref string file);
     static string Text(string url) {
         // GitHub needs TLS 1.2, which this .NET doesn't pick by itself, and a user agent.
         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
@@ -151,10 +164,13 @@ static class Updates {
     static string Field(string json, string name) { var m = Regex.Match(json, "\"" + name + "\"\\s*:\\s*\"([^\"]+)\""); return m.Success ? m.Groups[1].Value : ""; }
     // Returns the path of a checked download, or null when there's nothing newer.
     public static string Get(Action<string> found) {
-        if (Feed == null) return null;
+        var mine = Assembly.GetExecutingAssembly().GetName().Version;
+        string other = null;
+        Other(mine, ref other);
+        if (other != null || Feed == null) return other;
         var json = Text(Feed);
         Version latest;
-        if (!Version.TryParse(Field(json, "tag_name").TrimStart('v') + ".0", out latest) || latest <= Assembly.GetExecutingAssembly().GetName().Version) return null;
+        if (!Version.TryParse(Field(json, "tag_name").TrimStart('v') + ".0", out latest) || latest <= mine) return null;
         var asset = Regex.Match(json, "\"assets\"\\s*:\\s*\\[(.*)\\]", RegexOptions.Singleline).Groups[1].Value;
         var url = Field(asset, "browser_download_url"); var hash = Field(asset, "digest");
         if (!hash.StartsWith("sha256:") || !(url.StartsWith("https://github.com/") || new Uri(Feed).IsLoopback)) return null;
@@ -254,7 +270,7 @@ class Window : Form {
         note.Text = said != "" ? said : game;
         main.Text = on ? "Switch to ONLINE (menu off)" : "Switch to OFFLINE (menu on)";
         steps.Text = on
-            ? "Never go Online while this says ON. You'd get banned.\n\nTo play story mode with the menu:\n1. Rockstar launcher > Settings > General: BattlEye OFF.\n2. Start GTA and pick STORY.\n3. Press F5, or hold RB and press D-pad right."
+            ? "Never go Online while this says ON. You'd get banned.\n\nTo play story mode with the menu:\n1. Rockstar launcher > Settings > General: BattlEye OFF.\n2. Start GTA and pick STORY.\n3. Press F5, or hold RB for one second."
             : others.Length > 0 ? "Other mods are still in your GTA folder:\n" + string.Join(", ", others.Take(6)) + "\n\nThis app didn't put them there. Take them out before you play Online."
             : "To play Online:\n1. Rockstar launcher > Settings > General: BattlEye ON.\n2. Start GTA.\n\nWant the menu back? Press the button above.";
     }
@@ -281,11 +297,20 @@ static class Program {
         if (game != null && !File.Exists(Path.Combine(game, Mod.Exe))) game = null;
         var job = a.Length > 0 && !a[0].StartsWith("--") ? a[0] : null;
         if (job != null) {
+            if (job == "autoupdate") {      // started by the menu when story mode loads: get it now, put it in after the game closes
+                try {
+                    var file = Updates.Get(v => { });
+                    if (file == null || game == null) return 0;
+                    try { Process.GetProcessById(int.Parse(Option(a, "--until"))).WaitForExit(); } catch (ArgumentException) { }
+                    Process.Start(new ProcessStartInfo(file, "update --quiet --game \"" + game + "\" --saves \"" + Mod.Saves + "\" --wait " + Process.GetCurrentProcess().Id) { UseShellExecute = false });
+                    return 0;
+                } catch (Exception) { return 1; }       // tries again next time
+            }
             if (job == "update") {
                 var app = Path.Combine(game ?? "", Mod.AppName);
                 string problem = null;
                 try { Console.WriteLine(Mod.Update(game)); }
-                catch (UnauthorizedAccessException) { if (Array.IndexOf(a, "--admin") >= 0) return 1; if (!AsAdmin("update --admin", game)) problem = "Windows didn't allow the update."; }
+                catch (UnauthorizedAccessException) { if (Array.IndexOf(a, "--admin") >= 0 || Array.IndexOf(a, "--quiet") >= 0) return 1; if (!AsAdmin("update --admin", game)) problem = "Windows didn't allow the update."; }
                 catch (Exception e) { problem = e.Message; }
                 if (Array.IndexOf(a, "--quiet") < 0 && Array.IndexOf(a, "--admin") < 0) {
                     if (problem != null) MessageBox.Show(problem, "OVERRIDE");

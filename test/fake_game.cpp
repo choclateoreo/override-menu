@@ -29,6 +29,7 @@ static int global_;
 
 unsigned long long nowMs() { return clockMs; }
 bool keyDown(int vk) { return keys[vk]; }
+void startUpdater() {}
 std::string settingRead(const char *k) { return ini[k]; }
 void settingWrite(const char *k, const std::string &v) { ini[k] = v; }
 bool allowOnlineCars() { global_ = 1; return true; }
@@ -206,6 +207,10 @@ int main(int argc, char **argv) {
         padMode = true; run(5); check(blocked.empty(), "controller: nothing is blocked with the menu closed");
         padKeys[206] = padKeys[190] = true; run(2); padKeys[206] = padKeys[190] = false; run(3); check(menuOpen() && blocked.count(WHEEL), "D-pad down moves the menu while it's open");
         padKeys[202] = true; run(2); padKeys[202] = false; run(3); check(!menuOpen() && blocked.empty(), "and switches characters again once it's closed"); padMode = false;
+        padMode = true; padKeys[206] = true; run(40); check(!menuOpen(), "a short RB hold does nothing"); run(40); check(menuOpen(), "holding RB opens the menu"); run(90); check(menuOpen(), "and it stays open while you hold");
+        padKeys[190] = true; run(3); padKeys[190] = false; check(menuOpen(), "D-pad right on the same hold doesn't close it"); padKeys[202] = true; run(2); padKeys[202] = false; run(90); check(!menuOpen(), "closing it while still holding RB keeps it closed"); padKeys[206] = false; run(3);
+        inCar = 200; carSpeed = 20; padKeys[206] = true; run(120); check(!menuOpen(), "the handbrake doesn't open it"); padKeys[206] = false; run(2); carSpeed = 0; padKeys[206] = true; run(80); check(menuOpen(), "it does in a parked car");
+        padKeys[206] = false; run(2); padKeys[202] = true; run(2); padKeys[202] = false; inCar = 0; padMode = false; run(3);
         tap(VK_F5); enter(enter(mainPage(), "Player"), "Turn into someone else"); enter(becomePage(), "Cat"); check(playerModel != firstModel, "you're a cat"); while (menuOpen()) tap(VK_BACK); padControls[WHEEL] = true; run(20); check(playerModel == firstModel, "you turn back before switching"); padControls[WHEEL] = false;
     } else if (mode == "fight") {
         const auto teams = [] { std::map<unsigned, int> n; for (int e = 100; e < 130; ++e) if (team.count(e)) ++n[team[e]]; return n; };

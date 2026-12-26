@@ -96,6 +96,16 @@ void use(Item &i) {
 }
 void goBack() { sound("BACK"); show(page->parent); }
 
+// RB alone also opens the menu after a second. RB is the handbrake, so not while you're driving.
+bool rbUsed = false;                           // this press already did something
+bool heldRb(bool rb) {
+    static unsigned long long since = 0;
+    if (!rb) rbUsed = false;
+    const int car = myCar();
+    if (!rb || rbUsed || page || (car && (g::GET_ENTITY_SPEED(car) > 1 || pad(71) || pad(72)))) { since = nowMs(); return false; }
+    return nowMs() - since >= 1000;
+}
+
 // Stops the game reacting to the buttons that are driving the menu.
 void quietControls() {
     if (switching()) return;
@@ -134,7 +144,9 @@ void toast(const std::string &text) {
 void menuInput() {
     if (g::IS_PAUSE_MENU_ACTIVE()) return;
     const bool onPad = usingPad();
-    const bool toggled = pressed(openKey, keyDown(0x74) || (onPad && pad(206) && pad(190)));
+    const bool rb = onPad && pad(206);
+    const bool toggled = pressed(openKey, keyDown(0x74) || (rb && !rbUsed && pad(190))) || heldRb(rb);
+    if (toggled) rbUsed = rb;
     if (switching()) { if (page) show(nullptr); return; }
     if (toggled) {
         for (Held *h : {&up, &down, &left, &right, &enter, &back}) { h->down = true; h->since = nowMs(); h->next = h->since + 500; }

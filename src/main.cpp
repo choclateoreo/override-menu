@@ -80,6 +80,7 @@ void scriptMain() {
     playerPage(); carPage(); gunPage(); teleportPage(); worldPage(); peoplePage(); buildPage();   // loads the saved settings
     if (extra) extra->page();
     while (g::IS_SCREEN_FADED_OUT()) scriptWait(100);
-    toast("OVERRIDE is ready. Press F5, or hold RB and press D-pad right.");
+    startUpdater();
+    toast(std::string("OVERRIDE ") + VERSION + " is ready. Press F5, or hold RB for one second.");
     for (;;) { menuInput(); frame(); }
 }

@@ -1,6 +1,8 @@
 #pragma once
 #include "hook.h"
 #include "menu.h"
+constexpr const char *VERSION = "1.2.2";       // the same as in switch/Switch.cs
+void startUpdater();                           // gets a newer version ready while you play
 Page &mainPage();
 Page &playerPage(); Page &carPage(); Page &gunPage(); Page &teleportPage(); Page &worldPage();
 Page &peoplePage(); Page &buildPage(); Page &movesPage(); Page &becomePage();
