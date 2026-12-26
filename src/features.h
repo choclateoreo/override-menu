@@ -1,7 +1,7 @@
 #pragma once
 #include "hook.h"
 #include "menu.h"
-constexpr const char *VERSION = "2.1.0";       // the same as in switch/Switch.cs
+constexpr const char *VERSION = "2.2.0";       // the same as in switch/Switch.cs
 double exactMs();                              // for timing the menu itself
 void checkForUpdate();                         // gets a newer version ready while you play
 std::string updateReady();                     // its number, or empty
@@ -53,6 +53,8 @@ extern bool phoneOpen;                         // GTA 6 mode's phone has E and G
 extern bool drunk;                             // the drunk walk wins over the other walks
 extern bool crouchOn; extern int blinking;     // GTA 6 mode: Crouch is on, and the blinkers set on the wheel
 extern unsigned long long calmedAt;            // when sixCalm() last took your stars, so nobody goes looking for you
+bool crouching();
+std::vector<int> bodiesNear(float radius);      // dead people, which the other lists leave out
 void setFilter();                              // puts the World page's screen filter back after borrowing the screen
 extern bool modTime;                           // a mod holds the game speed right now, so Slow motion leaves it alone
 extern bool posed;                             // the camera or an exercise needs the G key: locked cars and talking wait

@@ -1,16 +1,18 @@
 // Realistic people: everyone nearby gets a personality and reacts to you, to trouble and to each other.
 // Thinks about one person per frame, so a full street costs no more than an empty one.
 #include "features.h"
+#include "mods.h"
 #include "natives.h"
 #include <algorithm>
 #include <cmath>
 #include <map>
 
 enum Kind { Shy, Calm, Nosy, Tough, Nice };
-enum Doing { Nothing, Busy, GoFilm, GoHelp, HandsUp, GotOut, Arguing };
+enum Doing { Nothing, Busy, GoFilm, GoHelp, HandsUp, GotOut, Arguing, Calling };
 struct Person {
     Kind kind; Doing doing = Nothing; unsigned long long until = 0, idleAt = 0, calmAt = 0;
     int saw = 0, car = 0; bool walk = false, drove = false, back = false;
+    int step = 0; unsigned long long gunAt = 0, honkAt = 0; bool sawCar = false, hurry = false;    // step: how far your staring got, they remember
 };
 static bool real;
 static std::map<int, Person> people;
@@ -18,6 +20,8 @@ static std::vector<int> order_;
 static struct { int id = 0; Vec3 at; unsigned long long until = 0; int body = 0, helpers = 0; } trouble;
 static constexpr size_t MOST = 28;
 static constexpr int MOST_BUSY = 9;            // the street should keep moving
+static bool wet, flashy;                       // looked at once a second: rain, and you're in a sports car
+static unsigned long long stareRest = 0;       // nobody new minds your eyes until then
 
 bool peopleAreReal() { return real; }
 float apart(Vec3 a, Vec3 b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)); }
@@ -52,7 +56,7 @@ static void done(int ped, Person &p) { p.doing = Nothing; p.idleAt = nowMs() + 2
 static void walkStyle(int ped, Person &p) {
     static const char *const MEN[] = {"move_m@casual@a", "move_m@casual@d", "move_m@confident", "move_m@brave", "move_m@hurry@a"};
     static const char *const WOMEN[] = {"move_f@sassy", "move_f@posh@", "move_f@femme@", "move_f@hurry@a", "move_f@sad@a"};
-    const char *style = (g::IS_PED_MALE(ped) ? MEN : WOMEN)[ped % 5];
+    const char *style = (g::IS_PED_MALE(ped) ? MEN : WOMEN)[wet ? 4 - (g::IS_PED_MALE(ped) ? 0 : 1) : ped % 5];    // in the rain: the hurrying one
     if (!g::HAS_CLIP_SET_LOADED(style)) return g::REQUEST_CLIP_SET(style);
     g::SET_PED_MOVEMENT_CLIPSET(ped, style, 0.5f);
     p.walk = true;
@@ -95,6 +99,9 @@ static void finish(int ped, Person &p, Vec3 at) {
     case GoHelp:
         if (apart(at, trouble.at) > 4) break;
         act(ped, "CODE_HUMAN_MEDIC_TEND_TO_DEAD"); return now(p, Busy, 14000);
+    case Calling:                               // still waving it about when the call goes through
+        if (!myCar() && g::IS_PED_ARMED(me(), 4) && apart(at, g::GET_ENTITY_COORDS(me(), false)) < 30) crime(1, false);
+        break;
     case HandsUp: g::TASK_SMART_FLEE_PED(ped, me(), 100, 15000, false, false); return now(p, Busy, 12000);
     case GotOut:
         g::TASK_TURN_PED_TO_FACE_ENTITY(ped, me(), 3000);
@@ -133,10 +140,10 @@ static constexpr Line LINES[][STEPS] = {
                  {"CHALLENGE_THREATEN", "GENERIC_CURSE_HIGH", "gesture_bring_it_on"}, {"FIGHT", "GENERIC_CURSE_HIGH", nullptr}},
     /* Nice  */ {{"GENERIC_HI", "GENERIC_HOWS_IT_GOING", "gesture_hello"}, {"GENERIC_HOWS_IT_GOING", "GENERIC_HI", "gesture_what_soft"},
                  {"GENERIC_WHATEVER", "GENERIC_SHOCKED_MED", "gesture_shrug_soft"}, {"GENERIC_BYE", "GENERIC_WHATEVER", "gesture_bye_soft"}}};
-static struct { int ped = 0, step = 0; unsigned long long next = 0, seen = 0; } stared;
+static struct { int ped = 0, step = 0; unsigned long long next = 0, seen = 0; bool begun = false; } stared;
 
 static void lookedAway(Person *p) {
-    if (p && stared.step) { p->calmAt = nowMs() + 12000; done(stared.ped, *p); }
+    if (p && stared.begun) { p->calmAt = nowMs() + 12000; stareRest = nowMs() + 6000; done(stared.ped, *p); }
     stared.ped = 0;
 }
 static void stareTick() {                      // every frame, for the one person you're looking at
@@ -151,15 +158,16 @@ static void stareTick() {                      // every frame, for the one perso
     if (t - stared.seen > 1500) return lookedAway(&p);
     if (t < stared.next) return;
     const Line &line = LINES[p.kind][stared.step];
-    if (!stared.step) {
+    if (!stared.begun) { stared.begun = true;
         g::CLEAR_PED_TASKS(ped);
         g::TASK_TURN_PED_TO_FACE_ENTITY(ped, me(), -1); g::TASK_LOOK_AT_ENTITY(ped, me(), -1, 0, 2);
     }
     say(ped, line.say, line.backup);
     if (line.gesture) gesture(ped, line.gesture);
     stared.next = t + 3500 + dice(1000);
-    if (++stared.step < STEPS && !(p.kind == Shy && stared.step == 3)) return;
-    stared.ped = 0; p.calmAt = t + 30000;      // that was the last straw
+    p.step = std::min(++stared.step, 2);
+    if (stared.step < STEPS && !(p.kind == Shy && stared.step == 3)) return;
+    stared.ped = 0; p.calmAt = t + 30000; stareRest = t + 6000;      // that was the last straw
     if (p.kind == Tough) { g::TASK_COMBAT_PED(ped, me(), 0, 16); now(p, Busy, 25000); }
     else if (p.kind == Shy) { g::TASK_SMART_FLEE_PED(ped, me(), 40, 9000, false, false); now(p, Busy, 9000); }
     else if (p.kind == Nosy) { g::CLEAR_PED_TASKS(ped); act(ped, "WORLD_HUMAN_MOBILE_FILM_SHOCKING"); now(p, Busy, 12000); }
@@ -168,8 +176,12 @@ static void stareTick() {                      // every frame, for the one perso
 static void passTime(int ped, Person &p, Vec3 at, int busy) {
     if (!p.idleAt) { p.idleAt = nowMs() + 4000 + dice(40000); return; }
     if (nowMs() < p.idleAt) return;
-    p.idleAt = nowMs() + 15000 + dice(40000);
-    if (busy >= MOST_BUSY || g::GET_RAIN_LEVEL() > 0.15f || !onPavement(at)) return;      // nobody stops in the road or in the rain
+    p.idleAt = nowMs() + static_cast<int>((15000 + dice(40000)) * pace());
+    if (busy >= MOST_BUSY || wet || !onPavement(at)) return;      // nobody stops in the road or in the rain
+    if (!dice(3) && g::DOES_SCENARIO_EXIST_IN_AREA(at.x, at.y, at.z, 12, true)) {          // a bench or a seat nearby
+        g::TASK_USE_NEAREST_SCENARIO_TO_COORD(ped, at.x, at.y, at.z, 12, 30000);
+        return now(p, Busy, 35000);
+    }
     for (auto &[other, o] : people) {
         if (other == ped || o.doing || o.kind == Shy || !g::DOES_ENTITY_EXIST(other) || g::IS_PED_IN_ANY_VEHICLE(other, false) || g::IS_PED_USING_ANY_SCENARIO(other)) continue;
         if (apart(at, g::GET_ENTITY_COORDS(other, false)) > 4) continue;
@@ -179,9 +191,51 @@ static void passTime(int ped, Person &p, Vec3 at, int busy) {
         now(p, Busy, ms); now(o, Busy, ms + 500);
         return;
     }
-    static const char *const IDLE[] = {"WORLD_HUMAN_STAND_MOBILE", "WORLD_HUMAN_STAND_MOBILE", "WORLD_HUMAN_SMOKING", "WORLD_HUMAN_AA_COFFEE", "WORLD_HUMAN_STAND_IMPATIENT", "WORLD_HUMAN_HANG_OUT_STREET"};
+    static const char *const IDLE[] = {"WORLD_HUMAN_TOURIST_MAP", "WORLD_HUMAN_JOG_STANDING", "WORLD_HUMAN_STAND_MOBILE", "WORLD_HUMAN_STAND_MOBILE", "WORLD_HUMAN_SMOKING", "WORLD_HUMAN_AA_COFFEE", "WORLD_HUMAN_STAND_IMPATIENT", "WORLD_HUMAN_HANG_OUT_STREET"};
     act(ped, IDLE[dice(static_cast<int>(std::size(IDLE)))]);
     now(p, Busy, 8000 + dice(14000));
+}
+// You're on foot in front of a car that had to stop: nice ones let you cross, the rest lean on the horn.
+static void inTheWay(int ped, Person &p) {
+    const Vec3 mine = g::GET_ENTITY_COORDS(me(), false);
+    if (apart(mine, g::GET_ENTITY_COORDS(ped, false)) > 9) return;
+    const int car = g::GET_VEHICLE_PED_IS_IN(ped, false);
+    if (!car || g::GET_PED_IN_VEHICLE_SEAT(car, -1, false) != ped || g::GET_ENTITY_SPEED(car) > 2) return;
+    const Vec3 off = g::GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS(car, mine.x, mine.y, mine.z);
+    if (off.y < 1.5f || std::abs(off.x) > 2.5f) return;
+    p.honkAt = nowMs() + 12000;
+    if (p.kind == Nice || p.kind == Nosy) { g::TASK_VEHICLE_TEMP_ACTION(ped, car, 1, 5000); say(ped, "GENERIC_HI", "GENERIC_HOWS_IT_GOING"); return; }
+    g::START_VEHICLE_HORN(car, p.kind == Tough ? 1500 : 500, 0, false);
+    say(ped, "BLOCKED_GENERIC", "GENERIC_INSULT_MED", SHOUT);
+}
+// A gun in your hand, not pointed at anyone yet.
+static void seeGun(int ped, Person &p, bool someoneCalling) {
+    p.gunAt = nowMs() + 45000;
+    g::CLEAR_PED_TASKS(ped);
+    if (p.kind == Shy) {
+        say(ped, "GENERIC_FRIGHTENED_MED", "GENERIC_SHOCKED_MED", SHOUT);
+        g::TASK_SMART_FLEE_PED(ped, me(), 40, 9000, false, false);
+        return now(p, Busy, 9000);
+    }
+    g::TASK_TURN_PED_TO_FACE_ENTITY(ped, me(), 3000);
+    if (p.kind == Tough) { say(ped, "DRAW_GUN", "GENERIC_INSULT_MED"); gesture(ped, "gesture_what_hard"); return now(p, Busy, 4000); }
+    if (p.kind != Calm && !someoneCalling && !g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID())) {
+        say(ped, "PHONE_CALL_COPS", "GENERIC_SHOCKED_HIGH");
+        g::TASK_USE_MOBILE_PHONE_TIMED(ped, 9000);
+        toast("Someone is calling about your gun. Put it away.");
+        return now(p, Calling, 9000);
+    }
+    say(ped, "GUN_COOL", "GENERIC_SHOCKED_MED"); gesture(ped, "gesture_easy_now");
+    now(p, Busy, 4000);
+}
+static void seeCar(int ped, Person &p) {
+    p.sawCar = true;
+    g::TASK_LOOK_AT_ENTITY(ped, myCar(), 5000, 0, 2);
+    if (p.kind == Shy || p.kind == Tough) return;
+    say(ped, "NICE_CAR", "GENERIC_HI");
+    if (p.kind != Nosy) return;
+    g::TASK_TURN_PED_TO_FACE_ENTITY(ped, myCar(), 1500);
+    now(p, GoFilm, 1500);
 }
 static void think(int ped, Person &p, int busy) {
     if (g::IS_PED_RAGDOLL(ped) || g::IS_PED_FLEEING(ped) || (g::IS_PED_IN_COMBAT(ped, 0) && !p.doing)) return;    // the game has this one
@@ -194,6 +248,7 @@ static void think(int ped, Person &p, int busy) {
         }
         if (p.back) { p.back = false; g::TASK_VEHICLE_DRIVE_WANDER(ped, g::GET_VEHICLE_PED_IS_IN(ped, false), 15, 786603); }
         p.doing = Nothing; p.car = 0;
+        if (nowMs() > p.honkAt && !myCar()) inTheWay(ped, p);
         return;
     }
     const Vec3 at = g::GET_ENTITY_COORDS(ped, false), mine = g::GET_ENTITY_COORDS(me(), false);
@@ -206,11 +261,21 @@ static void think(int ped, Person &p, int busy) {
         g::TASK_HANDS_UP(ped, 5000, me(), -1, false);
         return now(p, HandsUp, 5000);
     }
+    if (p.doing == Calling && (myCar() || !g::IS_PED_ARMED(me(), 4))) {       // you put it away, so they drop the call
+        say(ped, "GENERIC_THANKS", "GENERIC_WHATEVER"); toast("They put their phone down."); return done(ped, p);
+    }
     if (p.doing) { if (nowMs() >= p.until) finish(ped, p, at); return; }
+    if (d < 9 && nowMs() > p.gunAt && !myCar() && !activityOn() && g::IS_PED_ARMED(me(), 4))
+        return seeGun(ped, p, std::any_of(people.begin(), people.end(), [](const auto &e) { return e.second.doing == Calling; }));
     if (nowMs() < trouble.until && p.saw != trouble.id && apart(at, trouble.at) < 35) { p.saw = trouble.id; return react(ped, p, at); }
-    if (d < 6 && !stared.ped && nowMs() > p.calmAt && !myCar() && watching(mine, at)) { stared = {ped, 0, nowMs() + 900, nowMs()}; return; }
+    // Only when you stopped to look: walking past someone isn't staring.
+    if (d < 6 && !stared.ped && nowMs() > p.calmAt && nowMs() > stareRest && !myCar() && watching(mine, at) && g::GET_ENTITY_SPEED(me()) < 1) {
+        stared = {ped, p.step, nowMs() + 900, nowMs()}; return;
+    }
     if (stared.ped == ped) return;
     if (g::IS_PED_USING_ANY_SCENARIO(ped)) return;                             // already sitting, working or smoking
+    if (flashy && d < 12 && !p.sawCar) return seeCar(ped, p);
+    if (p.hurry != wet) { p.walk = false; p.hurry = wet; }
     if (!p.walk) walkStyle(ped, p);
     passTime(ped, p, at, busy);
 }
@@ -236,6 +301,10 @@ void driverCrashed(int car) {
 static void lookAround() {
     for (const auto &[ped, p] : people)         // someone who was fine a second ago
         if (g::DOES_ENTITY_EXIST(ped) && g::IS_PED_DEAD_OR_DYING(ped, true)) { happened(g::GET_ENTITY_COORDS(ped, false), ped); break; }
+    wet = g::GET_RAIN_LEVEL() > 0.15f;
+    const int car = myCar();
+    flashy = false;
+    if (car && g::GET_ENTITY_SPEED(car) < 5) { const int type = g::GET_VEHICLE_CLASS_FROM_NAME(g::GET_ENTITY_MODEL(car)); flashy = type == 6 || type == 7; }
     const auto near_ = closestPeds(45);
     std::erase_if(people, [&](const auto &e) { return std::find(near_.begin(), near_.end(), e.first) == near_.end(); });
     for (int ped : near_) {
@@ -255,7 +324,7 @@ static void letGo() {
         if (p.doing) g::CLEAR_PED_TASKS(ped);
         if (p.walk) g::RESET_PED_MOVEMENT_CLIPSET(ped, 0.5f);
     }
-    people.clear(); order_.clear(); spoken.clear(); trouble.until = 0; stared.ped = 0;
+    people.clear(); order_.clear(); spoken.clear(); trouble.until = 0; stared.ped = 0; stareRest = 0;
 }
 void lifeTick() {
     static unsigned long long next = 0;

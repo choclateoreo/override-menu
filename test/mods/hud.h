@@ -1,24 +1,38 @@
     } else if (mode == "hud") {
-        static int hp = 200;
-        fakes[id::GET_ENTITY_HEALTH] = [] { ret(hp); };
-        fakes[id::GET_PED_ARMOUR] = [] { ret(0); };
+        static int hp = 200, foeHp = 200; static bool foeDead = false;
+        const std::string shots = argc > 2 ? argv[2] : "";
+        const auto shot = [&](const char *n) { if (!shots.empty()) save(shots + "/six_" + n + ".txt"); };
+        fakes[id::GET_ENTITY_HEALTH] = [] { ret(static_cast<int>(args[0]) == 105 ? foeHp : hp); };
+        fakes[id::IS_PED_DEAD_OR_DYING] = [] { ret(static_cast<int>(args[0]) == 105 && foeDead ? 1 : 0); };
+        fakes[id::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT] = [] { *reinterpret_cast<int *>(args[1]) = 105; ret(1); };
+        fakes[id::IS_ENTITY_A_PED] = [] { ret(1); };
+        fakes[id::GET_STREET_NAME_AT_COORD] = [] { *reinterpret_cast<int *>(args[3]) = 7; };
+        fakes[id::ADD_TEXT_COMPONENT_SUBSTRING_TEXT_LABEL_HASH_KEY] = [] { textNow = "Grove Street"; };
+        fakes[id::GET_BLIP_INFO_ID_COORD] = [] { ret(vec(10, 1020, 30)); };
+        fakes[id::GET_VEHICLE_CURRENT_DRIVE_GEAR] = [] { ret(3); };
+                fakes[id::GET_PED_ARMOUR] = [] { ret(0); };
         fakes[id::GET_NAME_OF_ZONE] = [] { static const char *z = "DOWNT"; ret(z); };
         fakes[id::GET_FILENAME_FOR_AUDIO_CONVERSATION] = [] { ret("Downtown"); };
         tap(VK_F5); check(menuOpen(), "menu opens");
         const auto rects = [] { return std::count_if(lastDrawn.begin(), lastDrawn.end(), [](const std::string &l) { return l[0] == 'R'; }); };
         menuShow(sixPage()); run(2); to(sixPage(), "GTA 6 mode"); tap(VK_RETURN); tap(VK_F5); run(10);
         check(sixIsOn(), "GTA 6 mode on");
-        check(shows("Downtown"), "area name on entering");
+        check(shows("Downtown") && shows("Grove Street"), "street and area together"); check(shows("Marker  0.6 mi"), "distance to the marker"); shot("place");
         run(600); check(rects() == 0 && !shows("Downtown") && !shows("$"), "quiet at full health draws nothing");
         hp = 140; run(30); check(rects() >= 2, "bars when hurt");
+        hp = 120; run(12); shot("low");
         hp = 200; run(600); check(rects() == 0, "bars fade away");
-        cash_ += 250; run(40); check(shows("+$250"), "money slides in");
+        cash_ += 250; run(40); check(shows("+$250"), "money slides in"); run(40); check(shows("$5,250"), "and counts up"); shot("money");
         run(400); check(!shows("+$250"), "and leaves");
-        inCar = 200; carSpeed = 20; run(10); check(shows("mph") && shows("44"), "speed while driving"); inCar = 0; run(5);
-        menuShow(hudMod.page()); run(2); to(hudMod.page(), "Check the time"); tap(VK_RETURN); tap(VK_F5); run(20);
-        check(shows("14:00"), "time card");
+        inCar = 200; carSpeed = 20; run(10); check(shows("mph") && shows("44") && shows("gear 3"), "speed and gear while driving"); shot("drive"); inCar = 0; run(5);
+        into("GTA 6 screen"); run(2); to(hudMod.page(), "Check the time"); tap(VK_RETURN); tap(VK_F5); run(20);
+        check(shows("14:00"), "time card"); shot("card");
         run(600); menuShow(hudMod.page()); run(2); to(hudMod.page(), "Compass"); tap(VK_RETURN); tap(VK_F5); run(5);
-        check(shows("N") && rects() == 2, "compass when asked");
+        check(shows("N") && rects() > 10, "compass when asked"); shot("compass"); const auto quiet = rects();
         missionOn = true; run(5); check(rects() == 0, "nothing in a mission"); missionOn = false;
-        run(5); for (Item &i : worldPage().items) if (i.label == "Hide the HUD") { *i.on = true; run(5); check(rects() == 0, "Hide the HUD hides it"); *i.on = false; run(5); check(rects() == 2, "and it comes back"); }
+        run(5); for (Item &i : worldPage().items) if (i.label == "Hide the HUD") { *i.on = true; run(5); check(rects() == 0, "Hide the HUD hides it"); *i.on = false; run(5); check(rects() == quiet, "and it comes back"); }
+        padControls[25] = true; run(10); foeHp = 150; run(8); check(rects() == quiet + 12, "a hit marks an X"); shot("hit");
+        run(60); foeHp = 0; foeDead = true; run(8); check(rects() == quiet + 16, "a kill marks a bigger one"); shot("kill"); run(90); check(rects() == quiet, "once"); padControls[25] = false;
+        menuShow(hudMod.page()); run(2); to(hudMod.page(), "Screen style"); tap(VK_RIGHT); tap(VK_F5); run(10); check(!shows("N") && rects() == 0, "Minimal drops the compass"); inCar = 200; run(10); check(shows("mph") && !shows("gear"), "and keeps a plain speed"); shot("minimal");
+        menuShow(hudMod.page()); run(2); to(hudMod.page(), "Screen style"); tap(VK_RIGHT); tap(VK_F5); run(10); check(!shows("mph") && rects() == 0, "Off leaves the screen to the game"); inCar = 0; run(5);
         home(); to(mainPage(), "Turn everything off"); tap(VK_RETURN); tap(VK_F5); run(10); check(rects() == 0, "off with GTA 6 mode");

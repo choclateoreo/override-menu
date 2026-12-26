@@ -3,6 +3,7 @@
 #include "natives.h"
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 namespace {                                    // several of these files use the same names
@@ -13,23 +14,47 @@ struct Fade {                                  // in quickly, out slowly, by the
 };
 
 static bool bars = true, cashOn = true, speedOn = true, placeOn = true, hits = true, cards = true, compass;
-static Fade barFade, cashFade, placeFade, hitFade, hurtFade, cardFade;
-static float health = 1, armor, lastHealth = -1, lastArmor, hurtAt;
-static int lastCash, change, target, targetHealth, starsWere;
+static int style;                              // 0 full, 1 minimal, 2 the game's own screen
+static Fade barFade, cashFade, placeFade, hitFade, killFade, hurtFade, cardFade, goalFade;
+static float health = 1, armor, lastHealth = -1, lastArmor, hurtAt, toGoal, goalWay;
+static int lastCash, fromCash, change, target, targetHealth, starsWere, who;
+static unsigned long long countAt, slowAt, placeAt;
 static bool cashSeen, phoneWas, markerWas;
-static const char *zone = "";
-static char zoneWas[16];
-static std::string place, cardTitle, cardText;
-static unsigned long long slowAt, zoneAt;
+static unsigned streetWas; static std::string zone; static char zoneWas[16];
+static std::string cardTitle, cardText;
 
 static void stop() {
-    barFade = cashFade = placeFade = hitFade = hurtFade = cardFade = {};
-    lastHealth = -1; cashSeen = phoneWas = markerWas = false; zoneWas[0] = 0; target = starsWere = 0; slowAt = zoneAt = 0;
+    barFade = cashFade = placeFade = hitFade = killFade = hurtFade = cardFade = goalFade = {};
+    lastHealth = -1; cashSeen = phoneWas = markerWas = false; zoneWas[0] = 0; streetWas = 0; zone.clear(); target = starsWere = who = 0; toGoal = 0; slowAt = placeAt = 0;
 }
 
 static int alpha(float a, int most = 255) { return static_cast<int>(a * most); }
 static void box(float x, float y, float w, float h, Tint c, int a) { g::DRAW_RECT(x, y, w, h, c.r, c.g, c.b, a, false); }
-static void text(const std::string &t, float x, float y, float size, Tint c, float a, int align = 0) { drawText(t, x, y, size, 4, c.r, c.g, c.b, alpha(a), align); }
+// Rounded ends from thin slices that never overlap, so see-through ones stay even. x is the left edge.
+static void pill(float x, float y, float w, float h, float round, Tint c, int a) {
+    const float e = std::min(w / 2, round * squash()), r = std::min(round, h / 2);
+    const int steps = round > 0.008f ? 5 : 2;
+    box(x + w / 2, y, w - 2 * e, h, c, a);
+    for (int i = 0; i < steps; ++i) {
+        const float in = (i + 0.5f) / steps, tall = h - 2 * r * (1 - std::sqrt(1 - (1 - in) * (1 - in)));
+        for (const float at : {x + e * in, x + w - e * in}) box(at, y, e / steps, tall, c, a);
+    }
+}
+static void soft(float x, float y, float w, float h, float round, float a) {      // the soft dark edge that keeps things readable on bright ground
+    pill(x - 0.004f * squash(), y, w + 0.008f * squash(), h + 0.008f, round + 0.003f, DARK, alpha(a, 70));
+    pill(x - 0.002f * squash(), y, w + 0.004f * squash(), h + 0.004f, round + 0.001f, DARK, alpha(a, 150));
+}
+static void text(const std::string &t, float x, float y, float size, Tint c, float a, int align = 0) {
+    g::SET_TEXT_DROPSHADOW(2, 0, 0, 0, alpha(a));
+    drawText(t, x, y, size, 4, c.r, c.g, c.b, alpha(a), align);
+}
+static void street(unsigned hash, float x, float y, float a) {      // the game holds street names by hash
+    g::SET_TEXT_FONT(4); g::SET_TEXT_SCALE(0.0f, 0.5f); g::SET_TEXT_COLOUR(WHITE.r, WHITE.g, WHITE.b, alpha(a));
+    g::SET_TEXT_CENTRE(false); g::SET_TEXT_RIGHT_JUSTIFY(false); g::SET_TEXT_WRAP(0.0f, 1.0f); g::SET_TEXT_DROPSHADOW(2, 0, 0, 0, alpha(a));
+    g::BEGIN_TEXT_COMMAND_DISPLAY_TEXT("STRING");
+    g::ADD_TEXT_COMPONENT_SUBSTRING_TEXT_LABEL_HASH_KEY(hash);
+    g::END_TEXT_COMMAND_DISPLAY_TEXT(x, y, 0);
+}
 
 static void card(const char *title, const std::string &body) { cardTitle = title; cardText = body; cardFade = {}; cardFade.show(4000); }
 
@@ -61,6 +86,7 @@ static bool hidden() {
 
 // What changed. Cheap things every frame, the rest a few times a second.
 static void sense(int ped, int car) {
+    if (ped != who) { stop(); who = ped; }      // another character has other money and health
     const int most = g::GET_ENTITY_MAX_HEALTH(ped);
     health = std::clamp((g::GET_ENTITY_HEALTH(ped) - 100) / std::max(1.0f, most - 100.0f), 0.0f, 1.0f);
     armor = std::clamp(g::GET_PED_ARMOUR(ped) / 100.0f, 0.0f, 1.0f);
@@ -77,85 +103,144 @@ static void sense(int ped, int car) {
         g::CLEAR_ENTITY_LAST_DAMAGE_ENTITY(ped);
         break;
     }
-    if (hits && !car && held(25)) {            // aiming: watch whoever is in the sights
-        int at = 0;
-        if (g::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(g::PLAYER_ID(), &at) && g::IS_ENTITY_A_PED(at)) {
-            const int now = g::GET_ENTITY_HEALTH(at);
-            if (at == target && now < targetHealth) { hitFade = {}; hitFade.show(450); }
-            target = at; targetHealth = now;
+    if (hits && !car) {                        // whoever was in your sights last: did that hurt, or finish them?
+        if (target && g::DOES_ENTITY_EXIST(target)) {
+            const int now = g::GET_ENTITY_HEALTH(target);
+            if (now < targetHealth) {
+                const bool down = g::IS_PED_DEAD_OR_DYING(target, true);
+                Fade &mark = down ? killFade : hitFade;
+                mark = {}; mark.show(down ? 900 : 450);
+                if (down) target = 0;
+            }
+            targetHealth = now;
         }
-    } else if (target && g::DOES_ENTITY_EXIST(target) && g::GET_ENTITY_HEALTH(target) < targetHealth) { hitFade = {}; hitFade.show(450); target = 0; }
+        int at = 0;
+        if (!held(25)) target = 0;
+        else if (g::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(g::PLAYER_ID(), &at) && at != target && g::IS_ENTITY_A_PED(at) && !g::IS_PED_DEAD_OR_DYING(at, true))
+            target = at, targetHealth = g::GET_ENTITY_HEALTH(at);
+    }
 
     if (playMs() < slowAt) return;
     slowAt = playMs() + 250;
-    const bool first = !cashSeen;              // a marker that was already there is not news
     const int cash = cashNow();
     if (cashSeen && cash != lastCash) {
-        change = cashFade.a() > 0 ? change + cash - lastCash : cash - lastCash;
+        const bool up = cashFade.a() > 0;
+        change = up ? change + cash - lastCash : cash - lastCash;
+        fromCash = lastCash; countAt = playMs();
         cashFade.show(4000);
     }
     lastCash = cash; cashSeen = true;
+    if (style) return;
     if (cards) {
-        const bool phone = g::IS_PED_RUNNING_MOBILE_PHONE_TASK(ped), marker = g::IS_WAYPOINT_ACTIVE();
+        const bool phone = g::IS_PED_RUNNING_MOBILE_PHONE_TASK(ped);
         const int stars = g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID());
-        if (!first && marker && !markerWas) card("Objective", "Get to your map marker.");
-        if (starsWere && !stars && nowMs() - calmedAt > 1000) card("All clear", "You lost the police.");
+        if (starsWere && !stars && nowMs() - calmedAt > 1000) card("Out of sight", "They lost you for now.");
         if (phone && !phoneWas) timeCard();
-        phoneWas = phone; markerWas = marker; starsWere = stars;
+        phoneWas = phone; starsWere = stars;
     }
-    if (!placeOn || playMs() < zoneAt) return;
-    zoneAt = playMs() + 1500;
     const Vec3 at = myPlace();
-    zone = g::GET_NAME_OF_ZONE(at.x, at.y, at.z);
-    if (!zone || !std::strncmp(zone, zoneWas, sizeof zoneWas - 1)) return;
-    strncpy_s(zoneWas, zone, _TRUNCATE);
-    const char *name = g::GET_FILENAME_FOR_AUDIO_CONVERSATION(zoneWas);
-    if (!name || !std::strcmp(name, "NULL")) return;
-    place = name; placeFade = {}; placeFade.show(4500);
+    const bool marker = g::IS_WAYPOINT_ACTIVE();
+    toGoal = 0;
+    if (marker) {
+        const Vec3 to = g::GET_BLIP_INFO_ID_COORD(g::GET_FIRST_BLIP_INFO_ID(8));
+        toGoal = std::hypot(to.x - at.x, to.y - at.y) / 1609.34f;
+        goalWay = std::atan2(to.x - at.x, to.y - at.y) * 57.2958f;
+        if (!markerWas) goalFade.show(6000);
+    }
+    markerWas = marker;
+    if (!placeOn || playMs() < placeAt) return;
+    placeAt = playMs() + 1500;
+    int road = 0, crossing = 0;
+    g::GET_STREET_NAME_AT_COORD(at.x, at.y, at.z, &road, &crossing);
+    const char *code = g::GET_NAME_OF_ZONE(at.x, at.y, at.z);
+    const bool newZone = code && std::strncmp(code, zoneWas, sizeof zoneWas - 1);
+    if (newZone) {
+        strncpy_s(zoneWas, code, _TRUNCATE);
+        const char *name = g::GET_FILENAME_FOR_AUDIO_CONVERSATION(zoneWas);
+        zone = name && std::strcmp(name, "NULL") ? name : "";
+    }
+    if (newZone || static_cast<unsigned>(road) != streetWas) {
+        streetWas = road;
+        placeFade = {}; placeFade.show(4500);
+    }
 }
 
 static void draw(int car) {
-    const float k = 1.7778f * squash();        // 1 on a 16:9 screen; the map is bottom left
-    if (const float a = barFade.a(); bars && a > 0) {
+    const float wide = squash(), k = 1.7778f * wide;      // k is 1 on a 16:9 screen; the map is bottom left
+    const bool full = !style, on = style != 2;
+    if (const float a = barFade.a(); bars && on && a > 0) {
         const float w = 0.14f * k, left = 0.016f * k;
-        const auto bar = [&](float y, float full, Tint c) {
-            box(left + w / 2, y, w, 0.008f, DARK, alpha(a, 190));
-            if (full > 0) box(left + w * full / 2, y, w * full, 0.008f, c, alpha(a));
+        const bool low = health < 0.3f;
+        const float beat = low ? 0.5f + 0.5f * std::sin(playMs() % 900 / 900.0f * 6.2832f) : 0;
+        const auto bar = [&](float y, float h, float part, Tint c) {
+            soft(left, y, w, h, h / 2, a);
+            if (part > 0) pill(left, y, w * part, h, h / 2, c, alpha(a));
         };
-        bar(0.790f, health, health < 0.3f ? PINK : WHITE);
-        if (armor > 0) bar(0.777f, armor, GREY);
+        if (low) pill(left - 0.006f * wide, 0.790f, w + 0.012f * wide, 0.022f, 0.01f, PINK, alpha(a * beat, 90));
+        bar(0.790f, 0.010f, health, low ? PINK : WHITE);
+        if (armor > 0) bar(0.774f, 0.006f, armor, GREY);
     }
-    if (const float a = cashFade.a(); cashOn && a > 0) {
-        const float x = 0.985f + (1 - std::min(1.0f, (playMs() - cashFade.from) / 250.0f)) * 0.06f;
-        text(money(lastCash), x, 0.140f, 0.5f, WHITE, a, 2);
-        text((change < 0 ? "-" : "+") + money(std::abs(change)), x, 0.172f, 0.4f, change < 0 ? WHITE : PINK, a, 2);
+    if (const float a = cashFade.a(); cashOn && on && a > 0) {
+        const float w = 0.115f * k, right = 0.985f + (1 - std::min(1.0f, (playMs() - cashFade.from) / 250.0f)) * 0.14f;
+        const float t = std::min(1.0f, (playMs() - countAt) / 800.0f), eased = 1 - (1 - t) * (1 - t);
+        pill(right - w, 0.140f, w, 0.076f, 0.014f, DARK, alpha(a, 205));
+        text(money(fromCash + static_cast<int>((lastCash - fromCash) * eased)), right - 0.009f * k, 0.104f, 0.55f, WHITE, a, 2);
+        text((change < 0 ? "-" : "+") + money(std::abs(change)), right - 0.009f * k, 0.142f, 0.38f, change < 0 ? WHITE : PINK, a, 2);
     }
-    if (speedOn && car) {
-        const int mph = static_cast<int>(g::GET_ENTITY_SPEED(car) * 2.23694f);
-        text(std::to_string(mph), 0.172f * k, 0.925f, 0.75f, WHITE, 1);
-        text("mph", 0.172f * k, 0.968f, 0.3f, GREY, 1);
-    }
-    if (const float a = placeFade.a(); placeOn && a > 0) text(place, 0.172f * k, 0.88f, 0.55f, WHITE, a);
-    if (const float a = hitFade.a(); hits && a > 0)
-        for (const float dx : {-1.0f, 1.0f}) for (const float dy : {-1.0f, 1.0f}) box(0.5f + dx * 0.012f * squash(), 0.5f + dy * 0.012f, 0.004f * squash(), 0.004f, WHITE, alpha(a));
-    if (const float a = hurtFade.a(); hits && a > 0)
-        for (const float side : {-0.12f, 0.0f, 0.12f}) box(0.5f - std::sin(hurtAt + side) * 0.13f * squash(), 0.5f - std::cos(hurtAt + side) * 0.13f, 0.007f * squash(), 0.007f, PINK, alpha(a));
-    if (const float a = cardFade.a(); cards && a > 0) {
-        const float w = 0.2f * k;
-        box(0.5f, 0.12f, w, 0.064f, DARK, alpha(a, 210));
-        box(0.5f - w / 2, 0.12f, 0.004f * k, 0.064f, PINK, alpha(a));
-        text(cardTitle, 0.5f, 0.092f, 0.42f, PINK, a, 1);
-        text(cardText, 0.5f, 0.12f, 0.36f, WHITE, a, 1);
-    }
-    if (compass) {
-        static constexpr const char *WAY[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
-        const float facing = -g::GET_GAMEPLAY_CAM_ROT(2).z;
-        box(0.5f, 0.033f, 0.22f * k, 0.028f, DARK, 150);
-        box(0.5f, 0.05f, 0.002f * k, 0.008f, PINK, 255);
-        for (int i = 0; i < 8; ++i) {
-            const float off = std::remainder(i * 45.0f - facing, 360.0f);
-            if (std::fabs(off) < 80) text(WAY[i], 0.5f + off / 80 * 0.1f * k, 0.019f, 0.36f, i ? WHITE : PINK, 1 - std::fabs(off) / 120, 1);
+    const float x = 0.170f * k;                   // the column beside the map
+    if (speedOn && on && car) {
+        const float mph = g::GET_ENTITY_SPEED(car) * 2.23694f;
+        const int gear = g::GET_VEHICLE_CURRENT_DRIVE_GEAR(car);
+        text(std::to_string(static_cast<int>(mph)), x, 0.900f, 0.8f, WHITE, 1);
+        text("mph", x, 0.950f, 0.3f, WHITE, 0.75f);
+        if (full) {
+            text(gear > 0 ? "gear " + std::to_string(gear) : "reverse", x + 0.026f * k, 0.950f, 0.3f, WHITE, 0.75f);
+            const float w = 0.075f * k, part = std::min(1.0f, mph / 150);
+            soft(x, 0.979f, w, 0.005f, 0.0025f, 1);
+            if (part > 0) pill(x, 0.979f, w * part, 0.005f, 0.0025f, part > 0.66f ? PINK : WHITE, 255);
         }
+    }
+    if (full && toGoal >= 0.1f) if (const float a = car ? 1.0f : goalFade.a(); a > 0) {
+        char away[32]; std::snprintf(away, sizeof away, "Marker  %.1f mi", toGoal);
+        text(away, x, 0.800f, 0.34f, PINK, a);
+    }
+    if (const float a = placeFade.a(); full && placeOn && a > 0) {
+        if (streetWas) street(streetWas, x, 0.828f, a);
+        text(zone, x, 0.862f, streetWas ? 0.34f : 0.5f, WHITE, streetWas ? a * 0.75f : a);
+    }
+    const bool kill = killFade.a() > 0;
+    if (const float a = kill ? killFade.a() : hitFade.a(); hits && on && a > 0) {       // an X: small and white for a hit, wide and pink for a kill
+        const float from = kill ? 0.010f : 0.008f, size = kill ? 0.0045f : 0.003f;
+        for (const float dx : {-1.0f, 1.0f}) for (const float dy : {-1.0f, 1.0f}) for (int i = 0; i < (kill ? 4 : 3); ++i) {
+            const float d = from + i * size * 0.9f;
+            box(0.5f + dx * d * wide, 0.5f + dy * d, size * wide, size, kill ? PINK : WHITE, alpha(a));
+        }
+    }
+    if (const float a = hurtFade.a(); hits && on && a > 0)
+        for (int i = -5; i <= 5; ++i) {            // a short arc toward whoever it was, thickest in the middle
+            const float turn = hurtAt + i * 0.05f, size = 0.009f - 0.001f * std::abs(i);
+            box(0.5f - std::sin(turn) * 0.13f * wide, 0.5f - std::cos(turn) * 0.13f, size * wide, size, PINK, alpha(a, 235 - 30 * std::abs(i)));
+        }
+    if (const float a = cardFade.a(); a > 0) {
+        const float w = 0.2f * k;
+        pill(0.5f - w / 2, 0.122f, w, 0.070f, 0.014f, DARK, alpha(a, 215));
+        pill(0.5f - 0.015f * k, 0.150f, 0.03f * k, 0.004f, 0.002f, PINK, alpha(a));
+        text(cardTitle, 0.5f, 0.091f, 0.42f, PINK, a, 1);
+        text(cardText, 0.5f, 0.120f, 0.36f, WHITE, a, 1);
+    }
+    if (full && compass) {
+        static constexpr const char *WAY[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+        const float facing = -g::GET_GAMEPLAY_CAM_ROT(2).z, half = 0.11f * k;
+        const auto where = [&](float deg) { return std::remainder(deg - facing, 360.0f); };
+        for (int i = 0; i < 24; ++i) {
+            const float off = where(i * 15.0f);
+            if (std::fabs(off) >= 80) continue;
+            const float at = 0.5f + off / 80 * half, a = 1 - std::fabs(off) / 90;
+            if (i % 3) box(at, 0.033f, 0.0016f * k, 0.008f, WHITE, alpha(a, 170));
+            else text(WAY[i / 3], at, 0.018f, 0.34f, i ? WHITE : PINK, a, 1);
+        }
+        pill(0.5f - 0.006f * k, 0.052f, 0.012f * k, 0.004f, 0.002f, WHITE, 230);
+        if (toGoal >= 0.1f) if (const float off = where(goalWay); std::fabs(off) < 80) pill(0.5f + off / 80 * half - 0.004f * k, 0.060f, 0.008f * k, 0.008f, 0.004f, PINK, 255);
     }
 }
 
@@ -163,8 +248,10 @@ static void tick() {
     const int car = myCar();
     sense(me(), car);
     if (hidden() || handsBusy()) return;
-    if (cashOn) g::HIDE_HUD_COMPONENT_THIS_FRAME(3);      // the game's own money and area name
-    if (placeOn) g::HIDE_HUD_COMPONENT_THIS_FRAME(7);
+    if (style != 2) {
+        if (cashOn) g::HIDE_HUD_COMPONENT_THIS_FRAME(3);      // the game's own money, area name and street name
+        if (placeOn && !style) { g::HIDE_HUD_COMPONENT_THIS_FRAME(7); g::HIDE_HUD_COMPONENT_THIS_FRAME(9); }
+    } else if (cardFade.a() <= 0) return;                     // Off: only a card you asked for
     draw(car);
 }
 
@@ -172,13 +259,15 @@ static Page &page() {
     static Page p;
     if (p.items.empty()) {
         p.title = "GTA 6 screen";
+        rememberNumber("ModHudStyle", &style, 3);
+        p.items.push_back(choice("Screen style", "Everything, just the basics, or the game's own.", &style, {"Full", "Minimal", "Off"}, [] { stop(); }));
         const struct { const char *label, *hint, *key; bool *on, keep; } ROWS[] = {
             {"Health bars", "Above the map, only when it matters.", "ModHudBars", &bars, true},
             {"Money", "Shows your cash when it changes.", "ModHudCash", &cashOn, true},
             {"Speed", "Your speed beside the map while driving.", "ModHudSpeed", &speedOn, true},
-            {"Area names", "Names each area as you enter it.", "ModHudPlace", &placeOn, true},
+            {"Area names", "Names the street and area you're on.", "ModHudPlace", &placeOn, true},
             {"Hit markers", "Shows your hits and where you're hit from.", "ModHudHits", &hits, true},
-            {"Message cards", "Markers, lost police and your phone.", "ModHudCards", &cards, true},
+            {"Message cards", "Lost police, and the time on your phone.", "ModHudCards", &cards, true},
             {"Compass", "A direction strip at the top.", "ModHudCompass", &compass, false}};
         for (const auto &r : ROWS) {
             remember(r.key, r.on, r.keep);

@@ -24,3 +24,7 @@
 #include "night.h"
 #include "services.h"
 #include "burgle.h"
+#include "looks.h"
+#include "alive.h"
+#include "story.h"
+#include "loot.h"

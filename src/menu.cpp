@@ -136,7 +136,11 @@ void drawText(const std::string &text, float x, float y, float scale, int font, 
     g::END_TEXT_COMMAND_DISPLAY_TEXT(align == 2 ? 0.0f : x, y, 0);
 }
 
+static std::vector<std::string> said;
+const std::vector<std::string> &toastLog() { return said; }
 void toast(const std::string &text) {
+    if (said.empty() || said[0] != text) said.insert(said.begin(), text);
+    if (said.size() > 10) said.pop_back();
     g::BEGIN_TEXT_COMMAND_THEFEED_POST("STRING");
     g::ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(text.c_str());
     g::END_TEXT_COMMAND_THEFEED_POST_TICKER(false, true);

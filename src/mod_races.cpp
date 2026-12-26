@@ -221,7 +221,7 @@ static void tick() {
         counted = 0; bigText("Go", "", 1200);
         g::FREEZE_ENTITY_POSITION(myCarUsed, false);
         for (Rival &r : rivals) { g::FREEZE_ENTITY_POSITION(r.car, false); drive(r, r.speed); }
-        if (kind == Kind::Chase) { g::SET_PLAYER_WANTED_LEVEL(g::PLAYER_ID(), 2, false); g::SET_PLAYER_WANTED_LEVEL_NOW(g::PLAYER_ID(), false); }
+        if (kind == Kind::Chase) crime(2, true);
     }
     const Vec3 mine = myPlace();
     if (myCar()) footSince = 0;

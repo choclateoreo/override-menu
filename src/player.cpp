@@ -53,6 +53,12 @@ std::vector<int> nearbyPeds(float radius) {
     std::erase_if(found, [](int ped) { return isMine(ped) || g::IS_PED_DEAD_OR_DYING(ped, true); });
     return found;
 }
+std::vector<int> bodiesNear(float radius) {
+    static int all[512];
+    auto found = nearby(all, worldGetAllPeds(all, 512), radius, me());
+    std::erase_if(found, [](int ped) { return !g::IS_PED_DEAD_OR_DYING(ped, true); });
+    return found;
+}
 std::vector<int> nearbyCars(float radius) {
     static int all[512], n = 0;
     static unsigned long long fresh = 0;

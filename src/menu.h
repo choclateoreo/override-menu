@@ -29,6 +29,7 @@ Item choice(std::string label, std::string hint, int *index, std::vector<std::st
 Item link(std::string label, std::string hint, Page *page);
 
 void toast(const std::string &text);
+const std::vector<std::string> &toastLog();    // the last ten, newest first
 void frame();                                  // draws, runs active cheats, then lets the game run one frame
 void menuInput();
 void menuDraw();

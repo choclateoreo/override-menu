@@ -10,10 +10,15 @@ struct Mod {
     void (*tick)();                            // every frame, never during a mission, a cutscene or CHAOS, or while you're dead. Must cost nothing when idle.
     void (*stop)();                            // end what's running and delete what it made. Also called when one of those starts. Must be fine to call twice.
 };
-extern const Mod jobsMod, racesMod, heistsMod, copsMod, empireMod, gamesMod, powersMod, stuntsMod, gadgetsMod, stormsMod, cameraMod, socialMod, wildlifeMod, streetlifeMod, partnerMod, dailyMod, movesMod, hudMod, chatterMod, policeMod, beachMod, phoneMod, drivingMod, nightMod, servicesMod, burgleMod;
+extern const Mod jobsMod, racesMod, heistsMod, copsMod, empireMod, gamesMod, powersMod, stuntsMod, gadgetsMod, stormsMod, cameraMod, socialMod, wildlifeMod, streetlifeMod, partnerMod, dailyMod, movesMod, hudMod, chatterMod, policeMod, beachMod, phoneMod, drivingMod, nightMod, servicesMod, burgleMod, looksMod, aliveMod, storyMod, lootMod;
 void modsLoad(); void modsTick();
 void modLinks(Page &page, In where);           // adds the rows for that page
 bool sixIsOn();
+void sixGroups(Page &page);                    // the GTA 6 mode page: its pages in four groups
+std::string howFar(float meters);              // "250 feet", "1.3 miles"
+float pace();                                  // "How much happens": 2 calm, 1 normal, 0.5 busy. Multiply the wait between things that happen by themselves
+bool mayHappen(int seconds);                   // ask right before something starts by itself (a scene, a call, a visitor, a chase). True at most once per that many seconds
+                                               // (times pace); from 60 up all pages share one wait of 90 s. Never during an activity, a chase, a talk or a pose
 
 // Only one big thing at a time (a job, a race, a heist, a minigame). Starting one stops the other. False, with a toast, during a mission.
 bool activityStart(const char *name, void (*stop)());

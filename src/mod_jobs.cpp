@@ -14,7 +14,7 @@ static constexpr struct { const char *label, *hint, *car, *fetch, *take; int bas
     {"Paramedic", "Take hurt people to a hospital.", "ambulance", "Reach the patient", "Get them to the hospital", 450},
     {"Car delivery", "Fetch a car for a buyer. Damage lowers pay.", nullptr, "Get the buyer's car", "Take the car to the buyer", 900},
     {"Courier run", "Collect packages and drop them on time.", "boxville2", "Collect the package", "Drop off the package", 300},
-    {"Rubbish round", "Empty bins around town against the clock.", "trash", nullptr, "Empty the next bin", 220}};
+    {"Trash route", "Empty trash cans around town against the clock.", "trash", nullptr, "Empty the next can", 220}};
 static constexpr const char *RIDERS[] = {"a_m_y_business_01", "a_f_y_tourist_01", "a_m_m_skater_01", "a_f_m_bevhills_01"};
 static constexpr const char *WANTED[] = {"sultan", "buffalo", "sentinel", "dominator"};
 static constexpr float HOSPITALS[][3] = {{298.6f, -584.6f, 43.3f}, {338.5f, -1394, 32.5f}, {-449.7f, -340.7f, 34.5f}, {1839.5f, 3672.7f, 34.3f}, {-247.8f, 6331.5f, 32.4f}};

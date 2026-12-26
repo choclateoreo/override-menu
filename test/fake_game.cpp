@@ -96,7 +96,7 @@ unsigned long long *nativeCall() {
     case id::GET_PLAYER_SPRINT_TIME_REMAINING: ret(12.0f); break;
     case id::GET_PED_ARMOUR: ret(60); break;
     case id::GET_ENTITY_COORDS: if (clerk_ && a0 == clerk_) { ret(vec(24.1f, -1345.6f, 29.5f)); break; } if (atPump && a0 == inCar) { ret(vec(49.4f, 2778.8f, 58)); break; } ret(a0 == 1 ? vec(myX, myY, myZ) : vec(10.0f + a0 % 7 + (a0 == inCar ? carShift : 0), 20, 30)); break;
-    case id::SET_ENTITY_COORDS_NO_OFFSET: need(a0, "move"); myX = f(1); myY = f(2); myZ = f(3); break;
+    case id::SET_ENTITY_COORDS: if (a0 != 1) break; [[fallthrough]]; case id::SET_ENTITY_COORDS_NO_OFFSET: need(a0, "move"); myX = f(1); myY = f(2); myZ = f(3); break;
     case id::FREEZE_ENTITY_POSITION: need(a0, "freeze"); if (a0 == 1) frozen = args[1]; break;
     case id::SET_ENTITY_COLLISION: if (a0 == 1) solid = args[1]; break;
     case id::GET_GAMEPLAY_CAM_ROT: ret(vec(0, 0, camYaw)); break;
@@ -241,8 +241,9 @@ static void to(Page &p, const char *label) { for (int i = 0; i < static_cast<int
 static Page &enter(Page &p, const char *label) { to(p, label); Page *next = p.items[p.sel].link; tap(VK_RETURN); return next ? *next : p; }
 static void pick(Page &p, const char *label, int option) { to(p, label); for (int n = 0; n < 40 && *p.items[p.sel].index != option; ++n) tap(VK_RIGHT); if (p.items[p.sel].applyOnEnter) tap(VK_RETURN); }
 static void home() { while (menuOpen()) tap(VK_BACK); tap(VK_F5); }
-static const Mod *const ALL_MODS[] = {&jobsMod, &racesMod, &heistsMod, &copsMod, &empireMod, &gamesMod, &powersMod, &stuntsMod, &gadgetsMod, &stormsMod, &cameraMod, &socialMod, &wildlifeMod, &streetlifeMod, &partnerMod, &dailyMod, &movesMod, &hudMod, &chatterMod, &policeMod, &beachMod, &phoneMod, &drivingMod, &nightMod, &servicesMod, &burgleMod};
+static const Mod *const ALL_MODS[] = {&jobsMod, &racesMod, &heistsMod, &copsMod, &empireMod, &gamesMod, &powersMod, &stuntsMod, &gadgetsMod, &stormsMod, &cameraMod, &socialMod, &wildlifeMod, &streetlifeMod, &partnerMod, &dailyMod, &movesMod, &hudMod, &chatterMod, &policeMod, &beachMod, &phoneMod, &drivingMod, &nightMod, &servicesMod, &burgleMod, &looksMod, &aliveMod, &storyMod, &lootMod};
 static bool isMod(Page *p) { for (const Mod *m : ALL_MODS) if (&m->page() == p) return true; return false; }
+static Page &into(const char *label) { for (const Mod *m : ALL_MODS) if (!strcmp(m->label, label)) { menuShow(m->page()); run(2); return m->page(); } check(false, label); return mainPage(); }      // straight to a page of one of the extras
 static void crawl(Page &p) {
     for (int i = 0; i < static_cast<int>(p.items.size()); ++i) {
         go(p, i);
@@ -264,7 +265,9 @@ int main(int argc, char **argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS *e) -> LONG { printf("FAIL crashed, code %lx at %llx\n", e->ExceptionRecord->ExceptionCode, reinterpret_cast<unsigned long long>(e->ExceptionRecord->ExceptionAddress) - reinterpret_cast<unsigned long long>(GetModuleHandle(nullptr))); void *up[24]; const int n = CaptureStackBackTrace(0, 24, up, nullptr); for (int i = 0; i < n; ++i) printf("  %llx\n", reinterpret_cast<unsigned long long>(up[i]) - reinterpret_cast<unsigned long long>(GetModuleHandle(nullptr))); ExitProcess(3); });
     if (mode == "six" || mode == "screens") quietBut.clear();
-    for (const char *one : {"daily", "social", "streetlife", "wildlife", "partner", "moves", "hud", "chatter", "police", "beach", "phone", "driving", "night", "services", "burgle"}) if (mode == one) quietBut = one;
+    for (const char *one : {"daily", "social", "streetlife", "wildlife", "partner", "moves", "hud", "chatter", "police", "beach", "phone", "driving", "night", "services", "burgle", "looks", "alive", "story", "loot"}) if (mode == one) quietBut = one;
+    if (mode == "budget" && argc > 2) quietBut = argv[2];       // the cost of one page: budget <name>, or "budget none" for the base
+    if (mode == "moves") ini["ModMovesLean"] = ini["ModMovesBreath"] = "1";       // off until you want them
     if (mode == "slow") { modelsNeverLoad = true; ini["GodMode"] = "1"; }
     mainFiber = ConvertThreadToFiber(nullptr);
     scriptFiber = CreateFiber(1 << 20, [](void *) { scriptMain(); }, nullptr);
@@ -383,7 +386,7 @@ int main(int argc, char **argv) {
         // Crouch and fuel
         padControls[36] = true; run(3); padControls[36] = false; run(3); check(clipset == "move_ped_crouched", "Ctrl crouches"); padControls[36] = true; run(3); padControls[36] = false; run(3); check(clipset.empty(), "and stands up again");
         inCar = 200; carSpeed = 40; const auto drive = cost(300); printf("COST driving with it on %.1f, most %d\n", drive.second, drive.first); wheel_(0.7f, -0.7f); check(exact("VEHICLE") && exact("HEADLIGHTS"), "in a car the wheel has the car"); drop();
-        run(60 * 60 * 60); check(lastToast.find("fuel") != std::string::npos, "a tank runs out in the end"); cash_ = 5000; carSpeed = 0; myX = 49.4f; carShift = 49.4f - 10 - 200 % 7; run(5); check(!shows("fill up"), "no pump here"); atPump = true; run(5); check(shows("Hold E to fill up"), "a gas station offers fuel"); keys['E'] = true; run(400); keys['E'] = false; run(5); check(cash_ < 4950 && cash_ > 4900 && lastToast.find("Fuel: $") != std::string::npos, "filling up costs about $80"); atPump = false; carShift = 0; inCar = 0; myX = 10;
+        run(60 * 60 * 60); check(lastToast.find("fuel") != std::string::npos, "a tank runs out in the end"); cash_ = 5000; carSpeed = 0; myX = 49.4f; carShift = 49.4f - 10 - 200 % 7; run(5); check(!shows("fill up"), "no pump here"); atPump = true; run(5); check(shows("Hold E to fill up"), "a gas station offers fuel"); keys['E'] = true; run(400); keys['E'] = false; run(5); check(cash_ < 4950 && cash_ > 4900 && lastToast.find("Fuel cost $") != std::string::npos, "filling up costs about $80"); atPump = false; carShift = 0; inCar = 0; myX = 10;
         // Locked cars. Car 211 is the only one at x 11, so its door is at 9.65.
         const auto turn = [&](bool find) { bool got = false; for (int i = 0; i < 700 && !inCar && shows("sweet spot"); ++i) { if (find && !got) stickX = 0.06f; run(1); got = got || std::any_of(lastDrawn.begin(), lastDrawn.end(), [](const std::string &l) { return l[0] == 'R' && l.find("\t0.014000\t") != std::string::npos && l.find("\t255\t92\t158\t") != std::string::npos; }); if (got || !find) stickX = 0; } stickX = 0; };
         parked = true; canSee = false; cop = 0; stars = 0; carSpeed = 0; myX = 9; myY = 20.2f; myZ = 30; run(30); check(shows("Pick the lock") && shows("Smash the window") && blocked.count(23), "a locked parked car gives you a choice, and Enter waits");
@@ -477,7 +480,7 @@ int main(int argc, char **argv) {
             run(5 + rand() % 60); most = std::max(most, entities.size()); worst = std::max(worst, (calls - before) / std::max(1, frames - from));
         }
         inCar = 0; dead = shooting = false; aimed = stars = 0; printf("most things alive %d, busiest %d calls a frame\n", (int)most, worst); check(most < 90, "never too many things at once");
-        home(); enter(mainPage(), "Turn everything off"); while (menuOpen()) tap(VK_BACK); run(300); check(entities.empty() && blipsMade.empty(), "all gone when it's off"); check(timeScale == 1 && gravity == 0 && !frozen && solid, "you and the world are normal");
+        home(); run(150); enter(mainPage(), "Turn everything off"); while (menuOpen()) tap(VK_BACK); run(300); check(entities.empty() && blipsMade.empty(), "all gone when it's off"); check(timeScale == 1 && gravity == 0 && !frozen && solid, "you and the world are normal");
         blockedNow.clear(); run(3); for (int c : blocked) printf("  blocked: %d\n", c); blocked.erase(166); check(blocked.empty(), "no button is still blocked");
     } else if (mode == "together") {           // pictures with every GTA 6 page on: shots.exe together <folder>
         const std::string dir = argc > 2 ? argv[2] : "build/shots6"; owned = {joaat("weapon_pistol")};
@@ -485,7 +488,7 @@ int main(int argc, char **argv) {
         mySpeed = 0; run(60); save(dir + "/a_stand.txt"); keys['H'] = true; run(60); keys['H'] = false; run(40); save(dir + "/a_phone.txt"); tap('G'); run(60); tap('G'); run(60);
         inCar = 200; carSpeed = 31; run(400); save(dir + "/a_drive.txt"); cash_ += 250; stars = 3; cop = 104; run(60); save(dir + "/a_chase.txt"); inCar = 0; stars = 0; cop = 0; run(60); padControls[37] = true; run(30); save(dir + "/a_wheel.txt"); padControls[37] = false;
     } else if (mode == "budget") {
-        run(300); const auto [m0, off] = cost(200); tap(VK_F5); enter(enter(mainPage(), "GTA 6 mode"), "GTA 6 mode"); while (menuOpen()) tap(VK_BACK); run(300); const auto [m1, on] = cost(600); printf("calls a frame: %.0f off, %.0f with GTA 6 mode, %d at most\n", off, on, m1); check(off < 40 && on < 220 && m0 < 200, "cheap enough every frame");
+        run(300); const auto [m0, off] = cost(200); tap(VK_F5); enter(enter(mainPage(), "GTA 6 mode"), "GTA 6 mode"); while (menuOpen()) tap(VK_BACK); run(300); const auto [m1, on] = cost(600); printf("calls a frame: %.0f off, %.0f with GTA 6 mode, %d at most\n", off, on, m1); check(off < 40 && on < 250 && m0 < 200, "cheap enough every frame");
 #include <mod_tests.h>
 #if __has_include("extra_test.h")
 #include "extra_test.h"

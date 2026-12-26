@@ -3,21 +3,50 @@
 #include "natives.h"
 #include <algorithm>
 #include <cmath>
+#include <map>
 
-static const Mod *const MODS[] = {&partnerMod, &socialMod, &streetlifeMod, &wildlifeMod, &dailyMod, &jobsMod, &racesMod, &heistsMod, &copsMod, &empireMod, &gamesMod,
-    &powersMod, &stuntsMod, &gadgetsMod, &stormsMod, &cameraMod, &hudMod, &policeMod, &beachMod, &phoneMod, &drivingMod, &nightMod, &servicesMod, &burgleMod,
-    &movesMod, &chatterMod};                   // last: their small prompts only get a key nobody else wants
+static const Mod *const MODS[] = {&socialMod, &streetlifeMod, &wildlifeMod, &dailyMod, &jobsMod, &racesMod, &heistsMod, &copsMod, &empireMod, &gamesMod,
+    &powersMod, &stuntsMod, &gadgetsMod, &stormsMod, &cameraMod, &hudMod, &policeMod, &beachMod, &phoneMod, &drivingMod, &nightMod, &servicesMod, &burgleMod, &looksMod, &aliveMod, &storyMod, &lootMod,
+    &partnerMod, &movesMod, &chatterMod};                   // last: their small prompts only get a key nobody else wants
 bool posed, phoneOpen, drunk;
 static bool busy, paused; static unsigned long long pausedFor;
 static void (*activityStop)();
 static std::string bigTitle, bigSmall; static unsigned long long bigUntil;
 static int hudRow, askRow, askedMask; static bool wasDown[4];
 
-static bool allowed() { return !g::GET_MISSION_FLAG() && !chaosLeft() && !g::IS_CUTSCENE_PLAYING() && !g::IS_PLAYER_DEAD(g::PLAYER_ID()); }
+static bool allowed() { return !g::GET_MISSION_FLAG() && !chaosLeft() && !g::IS_CUTSCENE_PLAYING() && !g::IS_PLAYER_DEAD(g::PLAYER_ID()) && !g::IS_PLAYER_SWITCH_IN_PROGRESS() && !g::IS_MINIGAME_IN_PROGRESS(); }
 static void stopAll() { activityStop = nullptr; bigUntil = 0; for (const Mod *m : MODS) m->stop(); }
 void modsLoad() { for (const Mod *m : MODS) m->page(); whenOff(stopAll); }
 void modLinks(Page &page, In where) { for (const Mod *m : MODS) if (m->where == where) page.items.push_back(link(m->label, m->hint, &m->page())); }
 unsigned long long playMs() { return nowMs() - pausedFor; }
+static int busyness = 1;
+float pace() { return busyness == 0 ? 2.0f : busyness == 1 ? 1.0f : 0.5f; }
+bool mayHappen(int seconds) {
+    static unsigned long long last = 0; static std::map<int, unsigned long long> own;     // by kind of thing: a remark doesn't hold up a street scene
+    if (activityStop || posed || phoneOpen || handsBusy() || g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID()) > 0) return false;
+    const auto t = playMs(); auto &mine = own[seconds];
+    const bool big = seconds >= 60;
+    if (mine && t - mine < seconds * 1000 * pace()) return false;
+    if (big && last && t - last < 90000 * pace()) return false;
+    mine = t; if (big) last = t;
+    return true;
+}
+void sixGroups(Page &page) {
+    static const struct { const char *label, *hint; std::vector<const Mod *> mods; } GROUPS[] = {
+        {"People and police", "Partner, talking, filming, police and house break-ins.", {&partnerMod, &chatterMod, &socialMod, &policeMod, &burgleMod}},
+        {"Places and things to do", "Street scenes, beaches, nights out and animals.", {&streetlifeMod, &beachMod, &nightMod, &wildlifeMod, &aliveMod, &storyMod}},
+        {"You and your day", "How you move, food, sleep, gym and people to call.", {&movesMod, &dailyMod, &looksMod, &lootMod, &servicesMod}},
+        {"Screen, phone and driving", "Health bars, your phone and heavier cars.", {&hudMod, &phoneMod, &drivingMod}},
+    };
+    static Page pages[std::size(GROUPS)];
+    rememberNumber("SixBusy", &busyness, 3);
+    page.items.push_back(choice("How much happens", "How often things start by themselves.", &busyness, {"Calm", "Normal", "Busy"}, [] {}));
+    for (size_t i = 0; i < std::size(GROUPS); ++i) {
+        pages[i].title = std::string("GTA 6 mode / ") + GROUPS[i].label;
+        for (const Mod *m : GROUPS[i].mods) pages[i].items.push_back(link(m->label, m->hint, &m->page()));
+        page.items.push_back(link(GROUPS[i].label, GROUPS[i].hint, &pages[i]));
+    }
+}
 void modsTick() {
     static unsigned long long seen = 0;
     const auto t = nowMs();
@@ -30,24 +59,25 @@ void modsTick() {
     if (!ok) { if (!paused) stopAll(); }
     else if (!g::IS_PAUSE_MENU_ACTIVE()) {
         const bool six = sixIsOn();
-        hudRow = askRow = askedMask = 0;
         for (const Mod *m : MODS) {
             if (m->where == In::Six && !six) { if (sixWas) m->stop(); continue; }
             m->tick();
         }
         sixWas = six;
-        for (int i = 0; i < 4; ++i) if (!(askedMask >> i & 1)) wasDown[i] = true;      // a key already held when a choice appears doesn't count
+        for (int i = 0; i < 4; ++i) if (!(askedMask >> i & 1)) wasDown[i] = true;       // a key already held when a choice appears doesn't count
         if (nowMs() < bigUntil) {
             drawText(bigTitle, 0.5f, 0.2f, 1.1f, 4, PINK.r, PINK.g, PINK.b, 255, 1);
             if (!bigSmall.empty()) drawText(bigSmall, 0.5f, 0.275f, 0.5f, 4, 255, 255, 255, 255, 1);
         }
     }
+    hudRow = askRow = askedMask = 0;          // at the end: the wheel, locked cars and stores draw before this and share the same rows and keys
     paused = !ok; busy = false;
 }
 
 bool activityStart(const char *name, void (*stop)()) {
     if (!allowed()) { toast(chaosLeft() ? "Stop the chaos first." : "Finish the mission first."); return false; }
     if (activityStop) { const auto old = activityStop; activityStop = nullptr; old(); }
+    if (posed) movesMod.stop();                // you were sitting or leaning: that pose is over
     activityStop = stop; bigText(name);
     return true;
 }
@@ -70,12 +100,18 @@ bool loadAnim(const char *dict) {
     for (const auto end = nowMs() + 2000; !g::HAS_ANIM_DICT_LOADED(dict); frame()) { if (nowMs() > end) return false; g::REQUEST_ANIM_DICT(dict); }
     return true;
 }
+std::string howFar(float meters) {
+    if (meters < 160) return std::to_string(static_cast<int>(meters * 0.328f) * 10) + " feet";
+    const int tenths = static_cast<int>(meters / 160.9f + 0.5f);
+    return std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) + " miles";
+}
 bool canAsk() { return !menuOpen() && !handsBusy() && !atLockedCar() && !inStore() && !phoneOpen; }
 bool ask(Key key, const char *label) {
     static const char *KEYS[] = {"E", "R", "T", "G"}, *PADS[] = {"A", "X", "R3", "B"};
     static constexpr int VK[] = {'E', 'R', 'T', 'G'}, PAD[] = {201, 203, 210, 202};
     const int i = static_cast<int>(key);
     if (!canAsk() || askedMask >> i & 1) return false;           // someone else has that key this frame
+    if (!posed && !activityStop && g::IS_HELP_MESSAGE_BEING_DISPLAYED()) return false;      // the game is asking something itself: gun shops, beds, doors
     askedMask |= 1 << i;
     const bool pad = onPad();
     optionRow(0.858f - 0.036f * askRow++, pad ? PADS[i] : KEYS[i], label);

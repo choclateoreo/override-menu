@@ -146,7 +146,7 @@ static void tornado(float dt, Vec3 mine, bool push) {
             suck(myCar() ? myCar() : me(), 4);
         }
     }
-    hudLine("Tornado " + std::to_string(static_cast<int>(away)) + " m away", away < 50 ? PINK : WHITE);
+    hudLine("Tornado " + howFar(away) + " away", away < 50 ? PINK : WHITE);
     if (bank) hudLine("Chase pay " + money(bank), PINK);
 }
 

@@ -13,7 +13,17 @@
         tap('G'); tap('G'); run(30); check(!shows("Settings") && !posed && !blocked.count(27) && !blocked.count(172) && !blocked.count(38), "G puts it away, nothing stays blocked");
         keys['H'] = true; run(60); keys['H'] = false; run(2); tap(VK_F5); run(30); check(menuOpen() && !shows("Weather") && !posed, "the menu closes it");
         while (menuOpen()) tap(VK_BACK);
-        menuShow(phoneMod.page()); run(2); to(phoneMod.page(), "Take out the phone"); tap(VK_RETURN); while (menuOpen()) tap(VK_BACK); run(40); check(shows("Settings"), "the row opens it"); padMode = true; run(5);
+        into("Phone"); to(phoneMod.page(), "Take out the phone"); tap(VK_RETURN); while (menuOpen()) tap(VK_BACK); run(40); check(shows("Settings"), "the row opens it"); padMode = true; run(5);
         padKeys[202] = true; run(3); padKeys[202] = false; run(30); check(!posed && !blocked.count(27) && !blocked.count(201), "B closes it"); padMode = false;
         keys['H'] = true; run(60); keys['H'] = false; missionOn = true; run(5); check(!posed && blipsMade.empty() && entities.empty(), "a mission clears it"); missionOn = false; run(40);
         check(!shows("Settings"), "and it stays away");
+        const auto home_ = [] { keys['H'] = true; run(60); keys['H'] = false; run(20); };
+        home_(); check(shows("Bank") && shows("+$300") == false, "a read bank notice is gone");
+        toast("Something long enough to need a second line on a phone this size."); tap(VK_DOWN); tap(VK_DOWN); tap(VK_RIGHT); tap('E'); run(20); check(shows("Something long enough to need a") && shows("second line on a phone this size."), "messages keep what you were told"); tap('G'); tap('G'); run(30); home_();
+        tap(VK_DOWN); tap(VK_DOWN); tap(VK_RIGHT); tap(VK_RIGHT); tap('E'); run(20); check(shows("Text size: Normal") && shows("Happens: Normal"), "quick settings");
+        tap(VK_DOWN); tap(VK_DOWN); tap(VK_DOWN); tap('E'); run(5); check(shows("Happens: Busy"), "how much happens changes from the phone");
+        tap('E'); tap('E'); run(5); tap(VK_UP); check(shows("GTA 6 screen: "), "screen switch"); tap('E'); run(5); check(!shows("GTA 6 screen: Full"), "screen switches from the phone"); tap('E'); tap('E'); tap('G'); tap('G'); run(30);
+        home_(); tap(VK_DOWN); tap(VK_DOWN); tap('E'); run(20); check(shows("Quit the job") && !menuOpen(), "jobs listed on the phone"); tap('G'); tap('G'); run(30);
+        home_(); tap(VK_DOWN); tap(VK_RIGHT); tap(VK_RIGHT); tap('E'); run(20); check(shows("Call your partner") && shows("Taxi ride"), "contacts listed");
+        tap('E'); run(200); check(!posed && !entities.empty() && !menuOpen(), "calling the partner from the phone");
+        missionOn = true; run(5); check(entities.empty() && blipsMade.empty(), "and a mission still cleans up"); missionOn = false; run(40);

@@ -1,15 +1,21 @@
-// Wildlife: more animals around you, strays, sharks, hunting and a photo list.
+// Wildlife: animals that notice you, a dog of your own, hunting with tracks, sharks and a photo list.
 #include "mods.h"
 #include "natives.h"
 #include <cmath>
 #include <cstring>
+#include <map>
 
 namespace {                                    // several of these files use the same names
 enum Home { City, Night, Beach, Sea, Wild, WildNight };
-struct Kind { const char *model, *name; int pay; };        // pay: clean kill on a hunting trip
-static constexpr Kind PHOTOS[] = {{"a_c_deer", "deer", 600}, {"a_c_boar", "boar", 800}, {"a_c_coyote", "coyote", 700}, {"a_c_mtlion", "cougar", 1500},
-    {"a_c_rabbit_01", "rabbit", 250}, {"a_c_cow", "cow"}, {"a_c_pig", "pig"}, {"a_c_hen", "hen"}, {"a_c_seagull", "seagull"}, {"a_c_pigeon", "pigeon"},
-    {"a_c_chickenhawk", "hawk"}, {"a_c_crow", "crow"}, {"a_c_cat_01", "cat"}, {"a_c_retriever", "retriever"}, {"a_c_dolphin", "dolphin"}, {"a_c_sharktiger", "tiger shark"}};
+struct Kind { const char *model, *name; int pay, rare; const char *where; };    // pay: clean kill on a hunting trip
+static constexpr Kind PHOTOS[] = {{"a_c_deer", "deer", 600, 0, "wild hills"}, {"a_c_boar", "boar", 800, 1, "wild hills"}, {"a_c_coyote", "coyote", 700, 0, "wild nights"},
+    {"a_c_mtlion", "cougar", 1500, 2, "wild nights"}, {"a_c_rabbit_01", "rabbit", 250, 0, "open country"}, {"a_c_cow", "cow", 0, 0, "farm country"},
+    {"a_c_pig", "pig", 0, 1, "farm country"}, {"a_c_hen", "hen", 0, 0, "farm country"}, {"a_c_seagull", "seagull", 0, 0, "beaches"},
+    {"a_c_pigeon", "pigeon", 0, 0, "city streets"}, {"a_c_chickenhawk", "hawk", 0, 2, "wild hills"}, {"a_c_crow", "crow", 0, 1, "city streets"},
+    {"a_c_cat_01", "cat", 0, 1, "city nights"}, {"a_c_retriever", "retriever", 0, 0, "city and beach"}, {"a_c_dolphin", "dolphin", 0, 2, "open sea"},
+    {"a_c_sharktiger", "tiger shark", 0, 2, "open sea"}};
+static constexpr const char *RARITY[] = {"Common", "Uncommon", "Rare"};
+static const char *DOGS[] = {"a_c_retriever", "a_c_shepherd", "a_c_rottweiler"};       // big dogs: they can sit and ride along
 static constexpr int KINDS = 16;
 static const std::vector<const char *> HOMES[] = {
     {"a_c_retriever", "a_c_pug", "a_c_poodle", "a_c_westy", "a_c_cat_01", "a_c_pigeon", "a_c_crow"},
@@ -19,8 +25,15 @@ static const std::vector<const char *> HOMES[] = {
     {"a_c_deer", "a_c_boar", "a_c_rabbit_01", "a_c_cow", "a_c_pig", "a_c_hen", "a_c_chickenhawk", "a_c_rottweiler"},
     {"a_c_coyote", "a_c_mtlion", "a_c_deer", "a_c_coyote", "a_c_rabbit_01"}};
 
-static Stuff wild, birds, game;                // animals about, called birds, the running activity
-static bool more, crossings, strays, attacks, sharks, photos;
+static Stuff wild, birds, game, dog;           // animals about, called birds, the running activity, your dog
+static bool more = true, crossings, strays = true, attacks, sharks = true, photos, dogOut;
+static int dogBreed = 3, dogName, ride, pick;          // breed 3: no dog yet. ride: the car the dog sits in. pick: the stray you could feed or adopt
+static bool sitting, finding, canPet, canAdopt;
+static unsigned long long stillSince, nextDog, nextFind, nextBark, nextPet, nextTrack;
+static float speed;
+static Vec3 findAt;
+static std::map<int, unsigned long long> spooked;      // when a startled animal runs. 1: it has run
+static std::vector<Vec3> tracks;
 static int amount = 1, gen, follower, stalker, warned, sharkBlip;
 static unsigned long long nextSpawn, nextLook, nextCross, attackAt, calmUntil, nextShark, nextAct;
 static int seenKind = -1;
@@ -37,11 +50,13 @@ static float away(int e) { return distanceTo(e); }
 static void endActivity() {
     if (act == None) return;
     act = None; target = kills = 0; stocked = false; ++gen;
-    game.clear(); activityEnd();
+    game.clear(); tracks.clear(); activityEnd();
 }
 static void stop() {
     ++gen; endActivity();
-    wild.clear(); birds.clear();
+    wild.clear(); birds.clear(); dog.clear(); spooked.clear();
+    ride = pick = 0; sitting = finding = canPet = canAdopt = false;
+    stillSince = nextDog = nextFind = nextBark = nextPet = nextTrack = 0;
     follower = stalker = warned = sharkBlip = 0; seenKind = -1;
     nextSpawn = nextLook = nextCross = calmUntil = nextShark = nextAct = 0;
 }
@@ -119,10 +134,10 @@ static int count() { int n = 0; for (char c : collected()) n += c == '1'; return
 static void photoLook() {
     seenKind = -1;
     const std::string have = collected();
-    std::vector<int> near = closestPeds(8.0f);
+    std::vector<int> near = closestPeds(15.0f);
     near.insert(near.end(), wild.things.begin(), wild.things.end());
     for (int ped : near) {
-        if (!alive(ped) || away(ped) > 8) continue;
+        if (!alive(ped) || away(ped) > 15) continue;
         const unsigned model = g::GET_ENTITY_MODEL(ped);
         for (int i = 0; i < KINDS; ++i) if (have[i] != '1' && model == joaat(PHOTOS[i].model)) { seenKind = i; return; }
     }
@@ -131,14 +146,102 @@ static void snap() {
     std::string &s = collected(); s[seenKind] = '1'; settingWrite("ModWildlifePhotos", s);
     const int n = count();
     click("Camera_Shoot");
-    if (n < KINDS) toast(std::string("Photo of a ") + PHOTOS[seenKind].name + " saved. " + std::to_string(n) + " of " + std::to_string(KINDS) + ".");
+    static const int WORTH[] = {50, 150, 500};
+    const Kind &k = PHOTOS[seenKind]; pay(WORTH[k.rare]);
+    if (n < KINDS) toast(std::string(RARITY[k.rare]) + ". Photo of a " + k.name + " saved. " + money(WORTH[k.rare]) + ".");
     else if (pay(25000)) bigText("Photo list done", money(25000));
     seenKind = -1;
 }
 
+static const char *DOG_NAMES[] = {"Biscuit", "Rocket", "Nacho", "Olive", "Duke", "Pepper"};
+static std::string dogCalled() { return DOG_NAMES[dogName]; }
+static void heel(int ped) { g::TASK_FOLLOW_TO_OFFSET_OF_ENTITY(ped, me(), 0.8f, -1.0f, 0, 3.0f, -1, 1.5f, true); sitting = false; }
+static const char *dogDict(int ped, bool bark) {
+    if (is(ped, "a_c_rottweiler")) return bark ? "creatures@rottweiler@amb@world_dog_barking@idle_a" : "creatures@rottweiler@amb@world_dog_sitting@base";
+    return bark ? "creatures@retriever@amb@world_dog_barking@idle_a" : "creatures@retriever@amb@world_dog_sitting@base";
+}
+
+// Deer stare and then bolt, rabbits and birds leave when you rush them. Cats and farm animals don't care.
+static void notice(const std::vector<int> &animals, bool shooting) {
+    for (int e : animals) {
+        if (e == follower || !alive(e)) continue;
+        const bool shy = is(e, "a_c_deer") || is(e, "a_c_rabbit_01") || is(e, "a_c_coyote");
+        const bool bird = is(e, "a_c_pigeon") || is(e, "a_c_seagull") || is(e, "a_c_crow") || is(e, "a_c_cormorant");
+        if (!shy && !bird) continue;
+        const auto found = spooked.find(e);
+        if (found == spooked.end()) {
+            if (away(e) > (shooting ? 60.0f : speed > 2 ? (bird ? 10.0f : 28.0f) : bird ? 2.5f : 12.0f)) continue;
+            spooked[e] = later(bird || shooting || speed > 2 ? 0 : 1500);
+            if (shy) g::TASK_TURN_PED_TO_FACE_ENTITY(e, me(), 1500);
+        } else if (found->second != 1 && playMs() >= found->second) {
+            found->second = 1;
+            g::TASK_SMART_FLEE_PED(e, me(), 80.0f, -1, false, false);
+        }
+    }
+}
+
+// Your dog, or a fed stray: sits when you stand still, gets up when you go.
+static void settle(int ped) {
+    if (speed > 0.5f) stillSince = 0; else if (!stillSince) stillSince = later(0);
+    if (sitting && speed > 1) heel(ped);
+    else if (!sitting && stillSince && playMs() - stillSince > 3000 && away(ped) < 5) sitting = play(ped, dogDict(ped, false), "base", 1);
+}
+
+static void dogLook() {
+    canPet = false;
+    if (!dogOut || dogBreed > 2) { if (!dog.things.empty()) dog.clear(); ride = 0; finding = false; return; }
+    int ped = dog.things.empty() ? 0 : dog.things[0];
+    const int car = myCar();
+    if (ped && (!alive(ped) || away(ped) > 80)) { dog.clear(); ped = ride = 0; finding = false; }
+    if (!ped) {                                                        // it comes back to you on its own
+        Vec3 at;
+        if (car || g::IS_PED_SWIMMING(me()) || playMs() < nextDog) return;
+        nextDog = later(5000);
+        if (!hidden(myPlace(), 6, 20, false, &at) || !mayHappen(5)) return;
+        ped = put(dog, DOGS[dogBreed], at);
+        if (!ped) return;
+        g::SET_ENTITY_INVINCIBLE(ped, true, false);
+        g::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(ped, true);
+        dog.blipOn(ped, 1, 3, dogCalled().c_str());
+        heel(ped); ride = 0; nextFind = later(90000);
+        return;
+    }
+    if (car) {
+        finding = false;
+        if (!ride && away(ped) < 10 && g::IS_VEHICLE_SEAT_FREE(car, 0, false)) { g::SET_PED_INTO_VEHICLE(ped, car, 0); ride = car; sitting = false; }
+        if (ride && !sitting) sitting = play(ped, "creatures@rottweiler@in_vehicle@std_car", "sit", 1);
+        return;
+    }
+    if (ride) { if (g::DOES_ENTITY_EXIST(ride)) g::TASK_LEAVE_VEHICLE(ped, ride, 0); ride = 0; heel(ped); return; }
+
+    if (playMs() > nextBark) {                                         // barks at police and at anyone who has it in for you
+        bool trouble = g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID()) > 0 || stalker;
+        for (int p : closestPeds(15.0f)) if (p != ped && g::IS_PED_IN_COMBAT(p, me())) trouble = true;
+        nextBark = later(trouble ? 30000 : 1000);
+        if (trouble && away(ped) < 30) { sitting = play(ped, dogDict(ped, true), "idle_a", 0, 4000); toast(dogCalled() + " is barking. Something is wrong."); }
+    }
+    if (finding) { if (apart(myPlace(), findAt) > 60) { finding = false; heel(ped); } return; }
+    if (playMs() > nextFind && away(ped) < 10) {
+        nextFind = later(10000);
+        Vec3 at;
+        if (hidden(myPlace(), 10, 20, false, &at) && mayHappen(60)) {
+            finding = true; findAt = at; nextFind = later(static_cast<int>(240000 * pace())); sitting = false;
+            g::TASK_GO_TO_COORD_ANY_MEANS(ped, at.x, at.y, at.z, 2.0f, 0, false, 786603, -1.0f);
+            toast(dogCalled() + " smells something. Follow the pink mark.");
+            return;
+        }
+    }
+    settle(ped);
+    canPet = playMs() > nextPet && speed < 0.5f && away(ped) < 2.5f;
+}
+
 // Feeding, warnings and sharks: looked at a few times a second.
 static void behave() {
+    speed = g::GET_ENTITY_SPEED(me());
+    const bool shooting = g::IS_PED_SHOOTING(me());
+    notice(wild.things, shooting); notice(game.things, shooting); notice(birds.things, shooting);
     if (follower && (!alive(follower) || away(follower) > 120)) follower = 0;
+    if (follower && !dogOut) settle(follower);
     if (stalker && !alive(stalker)) stalker = 0;
     const Home home = sharks && g::IS_PED_SWIMMING(me()) ? Sea : City;
     int shark = 0;
@@ -160,11 +263,45 @@ static void behave() {
         else stalker = 0;
     }
 }
-static int stray() {
-    if (!strays || follower) return 0;
+static bool bigDog(int e) { return is(e, DOGS[0]) || is(e, DOGS[1]) || is(e, DOGS[2]); }
+static void strayLook() {
+    pick = 0; canAdopt = false;
+    if (follower && !dogOut && speed < 0.5f && away(follower) < 3 && bigDog(follower)) canAdopt = true;
+    if (!strays || follower || speed > 1 || myCar()) return;
     for (int e : wild.things)
-        if (alive(e) && away(e) < 6 && (is(e, "a_c_retriever") || is(e, "a_c_pug") || is(e, "a_c_poodle") || is(e, "a_c_westy") || is(e, "a_c_cat_01") || is(e, "a_c_shepherd"))) return e;
-    return 0;
+        if (alive(e) && away(e) < 6 && (bigDog(e) || is(e, "a_c_pug") || is(e, "a_c_poodle") || is(e, "a_c_westy") || is(e, "a_c_cat_01"))) { pick = e; return; }
+}
+static void feed() {
+    if (is(pick, "a_c_cat_01")) { wild.letGo(pick); toast("The cat eats and then ignores you."); }
+    else { follower = pick; heel(follower); toast("It likes you. It will follow for a while."); }
+    pick = 0;
+}
+static void adopt() {
+    for (int i = 0; i < 3; ++i) if (is(follower, DOGS[i])) dogBreed = i;
+    if (dogBreed > 2) return;
+    dog.clear();
+    std::erase(wild.things, follower); dog.things.push_back(follower);       // the same dog, now yours
+    g::SET_ENTITY_INVINCIBLE(follower, true, false);
+    g::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(follower, true);
+    dog.blipOn(follower, 1, 3, dogCalled().c_str());
+    follower = 0; canAdopt = false; dogOut = true; nextFind = later(90000);
+    settingsSave();
+    bigText(dogCalled(), "Your dog now");
+}
+static void dogTick() {                        // the dog's prompts, only when one is up
+    if (dog.things.empty()) return;
+    const int ped = dog.things[0];
+    if (finding) {
+        g::DRAW_MARKER(1, findAt.x, findAt.y, findAt.z, 0, 0, 0, 0, 0, 0, 1.0f, 1.0f, 0.5f, PINK.r, PINK.g, PINK.b, 160, false, false, 2, false, nullptr, nullptr, false);
+        if (apart(myPlace(), findAt) < 2.5f && !myCar() && ask(Key::E, "Dig here")) {
+            const int found = 200 + dice(8) * 100;
+            finding = false; if (pay(found)) toast(dogCalled() + " found something worth " + money(found) + ".");
+            heel(ped);
+        }
+    } else if (canPet && ask(Key::E, "Pet your dog")) {
+        canPet = false; nextPet = later(60000); sitting = play(ped, dogDict(ped, false), "base", 1);
+        toast(dogCalled() + " sits and wags.");
+    }
 }
 
 static void huntTick() {
@@ -191,7 +328,10 @@ static void huntTick() {
             if (g::DOES_ENTITY_EXIST(e)) {
                 int pays = 0;
                 for (const Kind &k : PHOTOS) if (is(e, k.model)) pays = k.pay;
-                if (g::GET_PED_SOURCE_OF_DEATH(e) == me() && pay(pays)) { ++kills; toast("Clean kill. " + money(pays) + "."); }
+                const auto ran = spooked.find(e);
+                const bool patient = ran == spooked.end() || ran->second != 1;
+                if (patient) pays = pays * 3 / 2;
+                if (g::GET_PED_SOURCE_OF_DEATH(e) == me() && pay(pays)) { ++kills; toast((patient ? "Patient shot. " : "Clean kill. ") + money(pays) + "."); }
                 else toast("Not a clean kill. No pay.");
             }
             game.unblip(g::GET_BLIP_FROM_ENTITY(e));
@@ -202,6 +342,14 @@ static void huntTick() {
         if (kills >= 3 && pay(1500)) bigText("Good hunt", "Bonus " + money(1500)); else toast("The hunt is over.");
         return endActivity();
     }
+    if (playMs() > nextTrack) {
+        nextTrack = later(2500);
+        for (int e : game.things) if (alive(e)) tracks.push_back(g::GET_ENTITY_COORDS(e, true));
+        if (tracks.size() > 16) tracks.erase(tracks.begin(), tracks.end() - 16);
+    }
+    for (const Vec3 &t : tracks)
+        g::DRAW_MARKER(1, t.x, t.y, t.z - 0.9f, 0, 0, 0, 0, 0, 0, 0.35f, 0.35f, 0.1f, PINK.r, PINK.g, PINK.b, 110, false, false, 2, false, nullptr, nullptr, false);
+    hudLine("Walk up slowly for a better price", GREY);
     hudLine("Animals left " + std::to_string(game.things.size()), PINK);
     hudLine("Clean kills " + std::to_string(kills));
     if (ask(Key::G, "Quit the hunt")) endActivity();
@@ -234,34 +382,33 @@ static void controlTick() {
 
 static void tick() {
     if (act == Hunt) huntTick(); else if (act == Control) controlTick();
-    if (!(more || crossings || strays || attacks || sharks || photos) && wild.things.empty() && birds.things.empty()) return;
+    if (act == None && !(more || crossings || strays || attacks || sharks || photos || dogOut) && wild.things.empty() && birds.things.empty() && dog.things.empty()) return;
     const unsigned long long now = playMs();
     if (now > nextLook) {
         nextLook = now + 300;
         for (size_t i = wild.things.size(); i--;) { const int e = wild.things[i]; if (!alive(e) || away(e) > 130) wild.letGo(e); }
         for (size_t i = birds.things.size(); i--;) { const int e = birds.things[i]; if (!alive(e) || away(e) > 130) birds.letGo(e); }
         behave();
-        if (photos) photoLook();
+        dogLook();
+        strayLook();
+        if (spooked.size() > 40) spooked.clear();
+        if (photos && speed < 1) photoLook(); else seenKind = -1;
     }
-    if (more && now > nextSpawn) { nextSpawn = now + 2000; spawn(); }
-    if (crossings && now > nextCross) { const bool first = !nextCross; nextCross = now + 30000 + dice(30) * 1000; if (!first) cross(); }
+    if (more && now > nextSpawn) { nextSpawn = now + 2000; if (static_cast<int>(wild.things.size()) < 2 << amount && mayHappen(20)) spawn(); }
+    if (crossings && now > nextCross) { const bool first = !nextCross; nextCross = now + static_cast<int>((30000 + dice(30) * 1000) * pace()); if (!first && mayHappen(30)) cross(); }
     if (sharkBlip) hudLine("Shark nearby", PINK);
     if (photos) hudLine("Photos " + std::to_string(count()) + " of " + std::to_string(KINDS), GREY);
+    dogTick();
     if (photos && seenKind >= 0) { if (ask(Key::E, "Take a photo")) snap(); }
-    else if (const int e = stray(); e && ask(Key::E, "Feed")) {
-        follower = e;
-        g::TASK_FOLLOW_TO_OFFSET_OF_ENTITY(e, me(), 0, -1.5f, 0, 3.0f, -1, 1.5f, true);
-        toast("It likes you. It will follow for a while.");
-    }
+    else if (pick && ask(Key::E, "Feed")) feed();
+    if (canAdopt && follower && ask(Key::T, "Adopt this dog")) adopt();
 }
 
-// Both bird rows share the same three birds.
-static void gather(bool feed) {
+static void feedBirds() {
     if (!needSix()) return;
     if (myCar()) return toast("Get out of the car first.");
     const int before = gen;
-    if (!feed || birds.things.empty()) {
-        birds.clear();
+    if (birds.things.empty()) {
         const Home home = habitat();
         if (home == Sea) return toast("Get out of the water first.");
         for (int i = 0; i < 3; ++i) {
@@ -273,7 +420,7 @@ static void gather(bool feed) {
     if (birds.things.empty()) return toast("No birds came.");
     const Vec3 mine = myPlace();
     for (int e : birds.things) if (alive(e)) g::TASK_GO_TO_COORD_ANY_MEANS(e, mine.x, mine.y, mine.z, 1.0f, 0, false, 786603, -1.0f);
-    toast(feed ? "You throw some crumbs. The birds come closer." : "You whistle. Some birds come over.");
+    toast("You throw some crumbs. The birds come closer.");
 }
 
 static void startHunt() {
@@ -295,24 +442,28 @@ static Page &page() {
     static Page p;
     if (p.items.empty()) {
         p.title = "Wildlife";
-        remember("ModWildlifeMore", &more); remember("ModWildlifeCross", &crossings); remember("ModWildlifeStrays", &strays);
-        remember("ModWildlifeAttacks", &attacks); remember("ModWildlifeSharks", &sharks); session(&photos);
+        remember("ModWildlifeMore", &more, true); remember("ModWildlifeCross", &crossings, true); remember("ModWildlifeStrays", &strays, true);
+        remember("ModWildlifeAttacks", &attacks); remember("ModWildlifeSharks", &sharks, true); session(&photos);
+        remember("ModWildlifeDogOut", &dogOut, true); rememberNumber("ModWildlifeDog", &dogBreed, 4); rememberNumber("ModWildlifeDogName", &dogName, 6);
         rememberNumber("ModWildlifeAmount", &amount, 3);
         p.items = {
             toggle("More animals", "Animals that fit the place and the hour.", &more, [] { if (!more) { ++gen; wild.clear(); follower = stalker = sharkBlip = 0; } }),
             choice("How many", "The most animals about at once.", &amount, {"2", "4", "8"}, [] {}),
             toggle("Road crossings", "Now and then an animal crosses the road.", &crossings),
-            toggle("Friendly strays", "Feed a dog or cat and it follows you.", &strays),
+            toggle("Friendly strays", "Feed a stray dog. A big one can be adopted.", &strays),
+            toggle("Dog at your side", "Your adopted dog. Turn off to leave it home.", &dogOut, [] {
+                if (dogOut && dogBreed > 2) { dogOut = false; return toast("Feed a big stray dog and adopt it first."); }
+                if (!dogOut) { dog.clear(); ride = 0; finding = false; } }),
+            choice("Dog name", "What your dog is called.", &dogName, {"Biscuit", "Rocket", "Nacho", "Olive", "Duke", "Pepper"}, [] {}),
             toggle("Wild attacks", "Cougars and guard dogs may attack.", &attacks),
             toggle("Shark alert", "Warns you of sharks while you swim.", &sharks),
-            action("Feed the birds", "Throw crumbs and watch them come.", [] { gather(true); }),
-            action("Call the birds", "Whistle for a few birds.", [] { gather(false); }),
-            action("Hunting trip", "Clean kills pay in a marked area.", startHunt),
+            action("Feed the birds", "Throw crumbs and watch them come.", feedBirds),
+            action("Hunting trip", "Follow the tracks. Quiet shots pay more.", startHunt),
             action("Animal control", "Catch a loose animal for pay.", startControl),
-            toggle("Photo list", "Get close to each kind and take a photo.", &photos),
+            toggle("Photo list", "Stop near each kind and take a photo.", &photos),
             action("Next photo", "Names an animal you still need.", [] {
                 const std::string have = collected();
-                for (int i = 0; i < KINDS; ++i) if (have[i] != '1') return toast(std::string("Still needed: ") + PHOTOS[i].name + ".");
+                for (int i = 0; i < KINDS; ++i) if (have[i] != '1') return toast(std::string("Still needed: ") + PHOTOS[i].name + ", " + PHOTOS[i].where + ".");
                 toast("Your photo list is complete."); }),
         };
     }

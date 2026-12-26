@@ -32,7 +32,7 @@
         check(cash_ > 1000 && cash_ < 2000, "delivery: paid, less for damage");
         start("Quit the job"); inCar = 0;
 
-        for (const char *row : {"Paramedic", "Courier run", "Rubbish round"}) {
+        for (const char *row : {"Paramedic", "Courier run", "Trash route"}) {
             start(row); myX = bx; myY = by; run(100); check(!blipsMade.empty(), row);
             missionOn = true; run(3); check(blipsMade.empty(), "a mission stops it"); inCar = 0; run(3);
             check(entities.empty(), "and removes everything"); missionOn = false;

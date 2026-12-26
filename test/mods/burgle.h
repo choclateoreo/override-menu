@@ -11,14 +11,14 @@
             myX = bx; myY = by; mySpeed = carSpeed = 0; run(10);
             for (int i = 0; i < 3; ++i) { myX = mx; myY = my; run(5); }
         };
-        const auto enterHouse = [] { for (int i = 0; i < 40 && !posed; ++i) tap('R'); };
+        const auto enterHouse = [] { tap('R'); run(3); };
         cash_ = 1000; row("Find me a house"); check(!blipsMade.empty(), "a route to a house");
-        walk(); check(shows("Get in at the pink spot"), "three spots scouted");
+        walk(); check(shows("Get in at the pink spot"), "three spots watched");
         tap('E'); run(5); check(!posed, "the lock dial is open"); tap('G'); run(3);
-        enterHouse(); check(posed, "in through the window");
-        for (int i = 0; i < 5; ++i) { tap('E'); run(340); }
+        enterHouse(); check(posed, "kicked the door in");
+        for (int i = 0; i < 5; ++i) { tap('E'); run(240); }
         check(shows("Study, the safe"), "searched up to the safe");
-        tap('T'); run(5); check(!posed, "out again, view back to normal");
+        tap('G'); run(5); check(!posed, "out again, view back to normal");
         inCar = 555; run(5); check(!blipsMade.empty(), "fence blip in the car");
         myX = bx; myY = by; run(5); tap('E'); run(5);
         check(cash_ > 1000 && !ini["ModBurgleBest"].empty(), "the fence pays and it's saved");
@@ -29,3 +29,12 @@
         row("Find me a house"); walk(); enterHouse(); tap('G'); run(3); check(!posed && blipsMade.empty(), "G leaves with nothing");
         row("Show houses"); check(blipsMade.size() >= 9, "houses on the map");
         row("Show houses"); check(blipsMade.empty(), "and off again");
+        row("Find me a house"); walk(); myX = bx + 200; run(5); check(blipsMade.empty() && entities.empty(), "walking away ends it");
+        row("Find me a house"); walk(); enterHouse(); tap('E'); run(240); tap('G'); run(3);
+        inCar = 555; run(5); myX = bx; myY = by; run(5); const int before = cash_; tap('R'); run(5);
+        check(cash_ == before && !ini["ModBurgleStash"].empty() && blipsMade.empty() && entities.empty(), "left for a better buyer");
+        stars = 0; run(12000); check(blipsMade.size() == 2, "the buyer is ready"); tap('E'); run(5);
+        check(cash_ > before && ini["ModBurgleStash"] == "0" && blipsMade.empty(), "the buyer pays once");
+        inCar = 0; cash_ = 10000; menuShow(p); run(2); Page &shop = enter(p, "Burglar tools"); to(shop, "Big bag"); tap(VK_RETURN); tap(VK_F5);
+        check(cash_ == 6000 && ini["ModBurgleTools"] == "8", "a tool is bought once");
+        stars = 0; row("Find me a house"); walk(); enterHouse(); run(5600); check(!posed, "the owner comes home"); row("Quit the burglary"); check(entities.empty(), "and it's cleared");
