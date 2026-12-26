@@ -1,0 +1,230 @@
+// Realistic people: everyone nearby gets a personality and reacts to you, to trouble and to each other.
+// Thinks about one person per frame, so a full street costs no more than an empty one.
+#include "features.h"
+#include "natives.h"
+#include <algorithm>
+#include <cmath>
+#include <map>
+#include <set>
+
+enum Kind { Shy, Calm, Nosy, Tough, Nice };
+enum Doing { Nothing, Busy, GoFilm, GoHelp, HandsUp, GotOut, Arguing };
+struct Person {
+    Kind kind; Doing doing = Nothing; unsigned long long until = 0, idleAt = 0, staredAt = 0, calmAt = 0;
+    int stared = 0, saw = 0, car = 0; bool walk = false, drove = false, back = false;
+};
+static bool real;
+static std::map<int, Person> people;
+static std::vector<int> order_;
+static struct { int id = 0; Vec3 at; unsigned long long until = 0; int body = 0, helpers = 0; } trouble;
+static constexpr size_t MOST = 28;
+static constexpr int MOST_BUSY = 9;            // the street should keep moving
+
+bool peopleAreReal() { return real; }
+static float apart(Vec3 a, Vec3 b) { return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)); }
+static void say(int ped, const char *line, const char *how = "SPEECH_PARAMS_FORCE") { if (!g::IS_ANY_SPEECH_PLAYING(ped)) g::PLAY_PED_AMBIENT_SPEECH_NATIVE(ped, line, how, 0); }
+static void act(int ped, const char *scenario) { g::TASK_START_SCENARIO_IN_PLACE(ped, scenario, 0, true); }
+static void now(Person &p, Doing what, int ms) { p.doing = what; p.until = nowMs() + ms; }
+static void done(int ped, Person &p) { p.doing = Nothing; p.idleAt = nowMs() + 20000 + dice(40000); g::CLEAR_PED_TASKS(ped); }
+
+static void walkStyle(int ped, Person &p) {
+    static const char *const MEN[] = {"move_m@casual@a", "move_m@casual@d", "move_m@confident", "move_m@brave", "move_m@hurry@a"};
+    static const char *const WOMEN[] = {"move_f@sassy", "move_f@posh@", "move_f@femme@", "move_f@hurry@a", "move_f@sad@a"};
+    const char *style = (g::IS_PED_MALE(ped) ? MEN : WOMEN)[ped % 5];
+    if (!g::HAS_CLIP_SET_LOADED(style)) return g::REQUEST_CLIP_SET(style);
+    g::SET_PED_MOVEMENT_CLIPSET(ped, style, 0.5f);
+    p.walk = true;
+}
+static bool onPavement(Vec3 at) { Vec3 safe; return g::GET_SAFE_COORD_FOR_PED(at.x, at.y, at.z, true, &safe, 0) && apart(at, safe) < 3; }
+static bool watching(Vec3 mine, Vec3 theirs) {  // are you looking right at them?
+    const float yaw = g::GET_GAMEPLAY_CAM_ROT(2).z * 0.0174533f, far = std::max(0.1f, apart(mine, theirs));
+    return (-std::sin(yaw) * (theirs.x - mine.x) + std::cos(yaw) * (theirs.y - mine.y)) / far > 0.93f;
+}
+
+static void react(int ped, Person &p, Vec3 at) {
+    const float d = apart(at, trouble.at);
+    const auto face = [&](int ms) { g::TASK_TURN_PED_TO_FACE_COORD(ped, trouble.at.x, trouble.at.y, trouble.at.z, ms); };
+    switch (p.kind) {
+    case Shy:
+        say(ped, "GENERIC_FRIGHTENED_HIGH", "SPEECH_PARAMS_SHOUTED");
+        g::TASK_SMART_FLEE_COORD(ped, trouble.at.x, trouble.at.y, trouble.at.z, 80, 15000, false, false);
+        return now(p, Busy, 15000);
+    case Nice:
+        if (trouble.body && trouble.helpers < 2) {
+            ++trouble.helpers;
+            say(ped, "GENERIC_SHOCKED_HIGH", "SPEECH_PARAMS_SHOUTED");
+            g::TASK_FOLLOW_NAV_MESH_TO_COORD(ped, trouble.at.x, trouble.at.y, trouble.at.z, 2.0f, 12000, 1.2f, 0, 40000.0f);
+            return now(p, GoHelp, 12000);
+        }
+        [[fallthrough]];
+    case Nosy:
+        if (d < 4) return;                      // too close to film; the game lets them back off
+        face(1200);
+        return now(p, GoFilm, 1200);
+    case Calm: case Tough:
+        say(ped, p.kind == Calm ? "GENERIC_SHOCKED_MED" : "GENERIC_CURSE_MED");
+        face(5000); g::TASK_LOOK_AT_COORD(ped, trouble.at.x, trouble.at.y, trouble.at.z, 6000, 0, 2);
+        return now(p, Busy, 5000);
+    }
+}
+static void finish(int ped, Person &p, Vec3 at) {
+    switch (p.doing) {
+    case GoFilm: act(ped, "WORLD_HUMAN_MOBILE_FILM_SHOCKING"); return now(p, Busy, 12000 + dice(10000));
+    case GoHelp:
+        if (apart(at, trouble.at) > 4) break;
+        act(ped, "CODE_HUMAN_MEDIC_TEND_TO_DEAD"); return now(p, Busy, 14000);
+    case HandsUp: g::TASK_SMART_FLEE_PED(ped, me(), 100, 15000, false, false); return now(p, Busy, 12000);
+    case GotOut:
+        g::TASK_TURN_PED_TO_FACE_ENTITY(ped, me(), 3000);
+        if (p.kind == Tough) { say(ped, "GENERIC_INSULT_HIGH", "SPEECH_PARAMS_SHOUTED"); g::TASK_COMBAT_PED(ped, me(), 0, 16); return now(p, Busy, 20000); }
+        say(ped, p.kind == Nice ? "GENERIC_SHOCKED_HIGH" : "GENERIC_CURSE_HIGH", "SPEECH_PARAMS_SHOUTED");
+        return now(p, Arguing, 3000);
+    case Arguing:
+        if (p.car) {                            // one phone call about it, then back in and off
+            act(ped, "WORLD_HUMAN_STAND_MOBILE");
+            p.car = -p.car;                     // minus: ready to go back to it
+            return now(p, Busy, 9000);
+        }
+        break;
+    default: break;
+    }
+    if (p.car < 0 && g::DOES_ENTITY_EXIST(-p.car)) {
+        const int car = -p.car;
+        p.car = 0; p.back = true;
+        g::CLEAR_PED_TASKS(ped); g::TASK_ENTER_VEHICLE(ped, car, 15000, -1, 1.0f, 1, nullptr);
+        return now(p, Busy, 15000);
+    }
+    p.car = 0;
+    done(ped, p);
+}
+static void stare(int ped, Person &p) {
+    const auto t = nowMs();
+    if (!p.staredAt) { p.staredAt = t; return; }
+    if (p.stared == 0 && t - p.staredAt > 1200) {
+        p.stared = 1;
+        g::TASK_LOOK_AT_ENTITY(ped, me(), 4000, 0, 2);
+        static const char *const LINES[] = {"GENERIC_WHATEVER", "GENERIC_HOWS_IT_GOING", "GENERIC_HOWS_IT_GOING", "PROVOKE_STARING", "GENERIC_HI"};
+        say(ped, LINES[p.kind]);
+    } else if (p.stared == 1 && t - p.staredAt > 5000) {
+        p.stared = 2; p.calmAt = t + 30000;
+        if (p.kind == Shy) { say(ped, "GENERIC_FRIGHTENED_MED"); g::TASK_SMART_FLEE_PED(ped, me(), 30, 8000, false, false); return now(p, Busy, 8000); }
+        g::TASK_TURN_PED_TO_FACE_ENTITY(ped, me(), 2500);
+        say(ped, p.kind == Nice ? "GENERIC_BYE" : p.kind == Tough ? "GENERIC_INSULT_HIGH" : "GENERIC_INSULT_MED");
+        now(p, Busy, 2500);
+    } else if (p.stared == 2 && p.kind == Tough && t - p.staredAt > 9000) {
+        p.stared = 3;
+        g::TASK_COMBAT_PED(ped, me(), 0, 16);
+        now(p, Busy, 20000);
+    }
+}
+static void passTime(int ped, Person &p, Vec3 at, int busy) {
+    if (!p.idleAt) { p.idleAt = nowMs() + 4000 + dice(40000); return; }
+    if (nowMs() < p.idleAt) return;
+    p.idleAt = nowMs() + 15000 + dice(40000);
+    if (busy >= MOST_BUSY || g::GET_RAIN_LEVEL() > 0.15f || !onPavement(at)) return;      // nobody stops in the road or in the rain
+    for (auto &[other, o] : people) {
+        if (other == ped || o.doing || o.kind == Shy || !g::DOES_ENTITY_EXIST(other) || g::IS_PED_IN_ANY_VEHICLE(other, false) || g::IS_PED_USING_ANY_SCENARIO(other)) continue;
+        if (apart(at, g::GET_ENTITY_COORDS(other, false)) > 4) continue;
+        const int ms = 9000 + dice(9000);
+        g::TASK_CHAT_TO_PED(ped, other, 16, 0, 0, 0, 0, 0); g::TASK_CHAT_TO_PED(other, ped, 16, 0, 0, 0, 0, 0);
+        say(ped, "CHAT_STATE");
+        now(p, Busy, ms); now(o, Busy, ms + 500);
+        return;
+    }
+    static const char *const IDLE[] = {"WORLD_HUMAN_STAND_MOBILE", "WORLD_HUMAN_STAND_MOBILE", "WORLD_HUMAN_SMOKING", "WORLD_HUMAN_AA_COFFEE", "WORLD_HUMAN_STAND_IMPATIENT", "WORLD_HUMAN_HANG_OUT_STREET"};
+    act(ped, IDLE[dice(static_cast<int>(std::size(IDLE)))]);
+    now(p, Busy, 8000 + dice(14000));
+}
+static void think(int ped, Person &p, int busy) {
+    if (g::IS_PED_RAGDOLL(ped) || g::IS_PED_FLEEING(ped) || (g::IS_PED_IN_COMBAT(ped, 0) && !p.doing)) return;    // the game has this one
+    const bool driving = g::IS_PED_IN_ANY_VEHICLE(ped, false);
+    if (driving && p.doing != GotOut) {
+        if (!p.drove) {
+            static constexpr float TEMPER[] = {0.0f, 0.25f, 0.4f, 1.0f, 0.1f}, SKILL[] = {0.4f, 0.9f, 0.6f, 0.8f, 1.0f};
+            g::SET_DRIVER_AGGRESSIVENESS(ped, TEMPER[p.kind]); g::SET_DRIVER_ABILITY(ped, SKILL[p.kind]);
+            p.drove = true;
+        }
+        if (p.back) { p.back = false; g::TASK_VEHICLE_DRIVE_WANDER(ped, g::GET_VEHICLE_PED_IS_IN(ped, false), 15, 786603); }
+        p.doing = Nothing; p.car = 0;
+        return;
+    }
+    const Vec3 at = g::GET_ENTITY_COORDS(ped, false), mine = g::GET_ENTITY_COORDS(me(), false);
+    const float d = apart(at, mine);
+    if (d < 15 && p.doing != HandsUp && nowMs() > p.calmAt && g::IS_PLAYER_FREE_AIMING_AT_ENTITY(g::PLAYER_ID(), ped) && g::IS_PED_ARMED(me(), 6)) {
+        p.calmAt = nowMs() + 25000;
+        say(ped, "GENERIC_FRIGHTENED_HIGH", "SPEECH_PARAMS_SHOUTED");
+        if (p.kind == Tough && dice(2)) { g::TASK_COMBAT_PED(ped, me(), 0, 16); return now(p, Busy, 20000); }
+        if (p.kind == Shy) { g::TASK_COWER(ped, 9000); return now(p, Busy, 9000); }
+        g::TASK_HANDS_UP(ped, 5000, me(), -1, false);
+        return now(p, HandsUp, 5000);
+    }
+    if (p.doing) { if (nowMs() >= p.until) finish(ped, p, at); return; }
+    if (nowMs() < trouble.until && p.saw != trouble.id && apart(at, trouble.at) < 35) { p.saw = trouble.id; return react(ped, p, at); }
+    if (d < 4.5f && nowMs() > p.calmAt && !myCar() && watching(mine, at)) return stare(ped, p);
+    if (d > 6 || nowMs() > p.staredAt + 20000) { p.staredAt = 0; p.stared = 0; }
+    if (g::IS_PED_USING_ANY_SCENARIO(ped)) return;                             // already sitting, working or smoking
+    if (!p.walk) walkStyle(ped, p);
+    passTime(ped, p, at, busy);
+}
+
+static void happened(Vec3 at, int body) {
+    if (nowMs() < trouble.until && apart(at, trouble.at) < 12) return;         // the same one
+    trouble = {trouble.id + 1, at, nowMs() + 25000, body, 0};
+}
+void driverCrashed(int car) {
+    if (!real) return;
+    happened(g::GET_ENTITY_COORDS(car, false), 0);
+    const int ped = g::GET_PED_IN_VEHICLE_SEAT(car, -1, false);
+    if (!ped || !g::DOES_ENTITY_EXIST(ped) || g::IS_PED_DEAD_OR_DYING(ped, true)) return;
+    const auto it = people.find(ped);
+    if (it == people.end() || it->second.doing) return;
+    Person &p = it->second;
+    p.saw = trouble.id;
+    if (p.kind == Shy) { g::TASK_VEHICLE_DRIVE_WANDER(ped, car, 28, 786468); return; }      // panics and drives off
+    g::TASK_LEAVE_VEHICLE(ped, car, 256);
+    p.car = car;
+    now(p, GotOut, 3000);
+}
+static void lookAround() {
+    static bool bodies = false;
+    if (bodies = !bodies; !bodies) {
+        static std::set<int> known;             // each body shocks people once
+        if (known.size() > 60) known.clear();
+        for (int ped : nearbyPeds(40, true)) if (g::IS_PED_HUMAN(ped) && known.insert(ped).second) { happened(g::GET_ENTITY_COORDS(ped, false), ped); break; }
+        return;
+    }
+    const auto near_ = nearbyPeds(45);
+    std::erase_if(people, [&](const auto &e) { return std::find(near_.begin(), near_.end(), e.first) == near_.end(); });
+    for (int ped : near_) {
+        if (people.size() >= MOST) break;
+        if (people.count(ped) || !g::IS_PED_HUMAN(ped)) continue;
+        const int type = g::GET_PED_TYPE(ped);
+        if (type == 6 || type == 20 || type == 21 || type == 27 || type == 29) continue;    // police, medics, firefighters and soldiers have a job to do
+        static constexpr Kind MIX[] = {Shy, Shy, Calm, Calm, Calm, Nosy, Nosy, Tough, Nice, Nice};
+        people[ped] = Person{MIX[dice(10)]};
+    }
+    order_.clear();
+    for (const auto &e : people) order_.push_back(e.first);
+}
+static void letGo() {
+    for (auto &[ped, p] : people) {
+        if (!g::DOES_ENTITY_EXIST(ped)) continue;
+        if (p.doing) g::CLEAR_PED_TASKS(ped);
+        if (p.walk) g::RESET_PED_MOVEMENT_CLIPSET(ped, 0.5f);
+    }
+    people.clear(); order_.clear(); trouble.until = 0;
+}
+void lifeTick() {
+    static unsigned long long next = 0;
+    static size_t turn = 0;
+    if (!real || peopleAreFighting() || chaosLeft() || g::GET_MISSION_FLAG()) { if (!people.empty()) letGo(); return; }
+    if (nowMs() >= next) { next = nowMs() + 600; return lookAround(); }        // never in the same frame as thinking
+    if (order_.empty()) return;
+    const auto it = people.find(order_[++turn % order_.size()]);
+    if (it == people.end() || !g::DOES_ENTITY_EXIST(it->first) || g::IS_PED_DEAD_OR_DYING(it->first, true)) return;
+    think(it->first, it->second, static_cast<int>(std::count_if(people.begin(), people.end(), [](const auto &e) { return e.second.doing != Nothing; })));
+}
+void lifeItems(Page &page) {
+    remember("RealPeople", &real);
+    page.items.insert(page.items.begin(), toggle("Realistic people", "They chat, film, help, argue and mind being stared at.", &real));
+}

@@ -25,7 +25,7 @@ bool loadModel(unsigned hash) {
     }
     return true;
 }
-std::vector<int> nearbyPeds(float radius) {
+std::vector<int> nearbyPeds(float radius, bool dead) {
     static int all[512];
     std::vector<int> found;
     int n = worldGetAllPeds(all, 512);
@@ -36,7 +36,7 @@ std::vector<int> nearbyPeds(float radius) {
     }
     for (int i = 0; i < n; ++i)
         if (g::DOES_ENTITY_EXIST(all[i]) && !isMine(all[i]) && !g::IS_ENTITY_A_MISSION_ENTITY(all[i]) &&
-            !g::IS_PED_DEAD_OR_DYING(all[i], true) && distanceTo(all[i]) < radius) found.push_back(all[i]);
+            g::IS_PED_DEAD_OR_DYING(all[i], true) == dead && distanceTo(all[i]) < radius) found.push_back(all[i]);
     return found;
 }
 std::vector<int> nearbyCars(float radius) {

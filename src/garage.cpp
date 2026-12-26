@@ -116,6 +116,7 @@ static void nearestCar() {
     if (best) g::SET_PED_INTO_VEHICLE(me(), best, -1); else toast("No empty car nearby.");
 }
 
+bool carIsFlying() { return flyCar && holding(76); }
 void garageTick() {
     const int car = myCar();
     if (rainbowCar && (!rainbow || rainbowCar != car)) {

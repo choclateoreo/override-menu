@@ -7,7 +7,7 @@ for %%d in (obj sobj) do if not exist build\%%d mkdir build\%%d
 if not exist build\tobj mkdir build\tobj
 cl /nologo /std:c++20 /utf-8 /W4 /EHsc /O1 /MT /DOVERRIDE_TEST /Fobuild\tobj\ test\updater_game.cpp src\platform.cpp /Fe:build\updater_game.exe /link user32.lib || exit /b 1
 lib /nologo /machine:x64 /def:src\hook.def /out:build\hook.lib >nul || exit /b 1
-set M=src\main.cpp src\menu.cpp src\player.cpp src\body.cpp src\cars.cpp src\garage.cpp src\guns.cpp src\people.cpp src\teleport.cpp src\world.cpp src\build.cpp src\chaos.cpp
+set M=src\main.cpp src\menu.cpp src\player.cpp src\body.cpp src\cars.cpp src\garage.cpp src\guns.cpp src\people.cpp src\teleport.cpp src\world.cpp src\build.cpp src\chaos.cpp src\crash.cpp src\life.cpp
 set P=
 if exist private\extra.cpp set P=private\extra.cpp
 set F=/nologo /std:c++20 /utf-8 /W4 /MP

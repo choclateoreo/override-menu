@@ -1,13 +1,13 @@
 #pragma once
 #include "hook.h"
 #include "menu.h"
-constexpr const char *VERSION = "1.2.2";       // the same as in switch/Switch.cs
+constexpr const char *VERSION = "1.3.0";       // the same as in switch/Switch.cs
 void startUpdater();                           // gets a newer version ready while you play
 Page &mainPage();
 Page &playerPage(); Page &carPage(); Page &gunPage(); Page &teleportPage(); Page &worldPage();
 Page &peoplePage(); Page &buildPage(); Page &movesPage(); Page &becomePage();
-void bodyItems(Page &player); void garageItems(Page &cars);   // add their rows to those pages
-void playerTick(); void carTick(); void gunTick(); void worldTick(); void chaosTick(); void peopleTick(); void bodyTick(); void garageTick();
+void bodyItems(Page &player); void garageItems(Page &cars); void crashItems(Page &cars); void lifeItems(Page &people);   // add their rows to those pages
+void playerTick(); void carTick(); void gunTick(); void worldTick(); void chaosTick(); void peopleTick(); void bodyTick(); void garageTick(); void crashTick(); void lifeTick();
 
 void chaosToggle(); void chaosStop();
 int chaosLeft();                               // seconds left, 0 when off
@@ -28,10 +28,15 @@ void cheatsOff();                              // everything back to normal
 
 int me();                                      // the player's ped
 int myCar();                                   // 0 when on foot
+bool carIsProtected(); void dropProtection();   // Unbreakable car
+bool carIsFlying();                            // Flying car is on and moving it
+void straighten(int car);                      // undoes bent steering and a dead engine
+bool peopleAreReal(); bool peopleAreFighting();
+void driverCrashed(int car);                   // Realistic people: you just hit this one
 bool isMine(int ped);                          // player or bodyguard
 bool loadModel(unsigned hash);                 // waits up to 5 seconds
 int dice(int below);                           // 0 .. below-1
-std::vector<int> nearbyPeds(float radius);     // people who aren't the player or bodyguards or part of a mission
+std::vector<int> nearbyPeds(float radius, bool dead = false);   // people who aren't the player or bodyguards or part of a mission
 std::vector<int> nearbyCars(float radius);     // not the player's car, not part of a mission
 float distanceTo(int entity);
 void setWeather(const char *name);             // nullptr: back to normal

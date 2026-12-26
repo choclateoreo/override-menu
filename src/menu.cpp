@@ -234,7 +234,7 @@ void menuDraw() {
 
 void frame() {
     if (extra) extra->tick();                  // first, so what it draws sits behind the menu
-    playerTick(); bodyTick(); carTick(); garageTick(); gunTick(); peopleTick(); worldTick(); chaosTick();
+    playerTick(); bodyTick(); carTick(); garageTick(); crashTick(); gunTick(); peopleTick(); lifeTick(); worldTick(); chaosTick();
     menuDraw();
     quietControls();
     scriptWait(0);

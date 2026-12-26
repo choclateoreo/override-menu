@@ -17,7 +17,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("OVERRIDE")]
 [assembly: AssemblyProduct("OVERRIDE story mode menu")]
-[assembly: AssemblyVersion("1.2.2.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 class Problem : Exception { public Problem(string text) : base(text) { } }
 
@@ -64,7 +64,13 @@ static partial class Mod {
     }
     public static bool IsOn(string game) { return Files.All(f => File.Exists(Path.Combine(game, f))); }
     static bool Ours(string path, string name) { return Hash(File.ReadAllBytes(path)) == Hash(Data(name)); }
-    static void NotRunning() { if (Process.GetProcessesByName("GTA5_Enhanced").Length > 0) throw new Problem("Close GTA first, then press the button again."); }
+    // Only the game in this folder counts. If Windows won't say where a running one is, assume it's this one.
+    public static bool Running(string game) {
+        return Process.GetProcessesByName("GTA5_Enhanced").Any(p => {
+            try { return p.MainModule.FileName.StartsWith(Path.GetFullPath(game).TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase); } catch (Exception) { return true; }
+        });
+    }
+    static void NotRunning(string game) { if (Running(game)) throw new Problem("Close GTA first, then press the button again."); }
 
     static string BackUp() {
         if (!Directory.Exists(Saves)) return "";
@@ -87,7 +93,7 @@ static partial class Mod {
     public static string TurnOn(string game) { return Alone(() => TurnOnNow(game)); }
     public static string TurnOff(string game) { return Alone(() => TurnOffNow(game)); }
     static string TurnOnNow(string game) {
-        NotRunning();
+        NotRunning(game);
         var exe = Path.Combine(game, Exe);
         if (!File.Exists(exe)) throw new Problem("GTA V Enhanced isn't in that folder.");
         if (HashFile(exe) != ExeHash) {
@@ -114,14 +120,14 @@ static partial class Mod {
     // Run by a freshly downloaded version: replaces the old one, and leaves the menu on or off as it was.
     public static string Update(string game) {
         return Alone(() => {
-            NotRunning();
+            NotRunning(game);
             if (IsOn(game)) return TurnOnNow(game);
             CopyApp(game);
             return "Updated.";
         });
     }
     static string TurnOffNow(string game) {
-        NotRunning();
+        NotRunning(game);
         ExtraOff(game);
         // Without Override.asi, any loader in there belongs to another mod. It's last in Files, so a half-done removal can be finished.
         if (File.Exists(Path.Combine(game, "Override.asi")))
@@ -223,7 +229,7 @@ class Window : Form {
     void Say(string text) { if (IsHandleCreated && !IsDisposed) BeginInvoke((Action)delegate { note.Text = text; }); }
     void CheckForUpdate() {
         try {
-            if (game == null || Process.GetProcessesByName("GTA5_Enhanced").Length > 0) return;
+            if (game == null || Mod.Running(game)) return;
             var file = Updates.Get(v => Say("Getting version " + v + "..."));
             if (file == null) return;
             Process.Start(new ProcessStartInfo(file, "update --game \"" + game + "\" --saves \"" + Mod.Saves + "\" --wait " + Process.GetCurrentProcess().Id) { UseShellExecute = false });

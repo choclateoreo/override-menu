@@ -197,6 +197,7 @@ Page &movesPage() {
     return p;
 }
 
+bool peopleAreFighting() { return crowd || !fighters.empty(); }
 void peopleTick() {
     std::erase_if(guards, [](int ped) { return !g::DOES_ENTITY_EXIST(ped) || g::IS_PED_DEAD_OR_DYING(ped, true); });
     std::erase_if(spawned, [](int ped) { return !g::DOES_ENTITY_EXIST(ped); });
@@ -229,6 +230,7 @@ Page &peoplePage() {
             link("Spawn someone", "Animals, aliens, heroes and more.", &others),
             action("Remove everyone I added", "Pets, gangs and people you spawned.", clearSpawned),
         };
+        lifeItems(p);
     }
     return p;
 }

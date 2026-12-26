@@ -116,6 +116,9 @@ static Page &searchPage() {
     return p;
 }
 
+bool carIsProtected() { return unbreakable; }
+void dropProtection() { if (unbreakable) { unbreakable = false; settingsSave(); toast("Unbreakable car is now off."); } }
+
 void carTick() {
     static unsigned long long next = 0;
     const int car = myCar();
@@ -141,7 +144,7 @@ Page &carPage() {
         p.items = {
             link("Search", "Type a name, like zentorno or police. Needs a keyboard.", &searchPage()),
             action("Repair", "Fixes and washes the car you're in.", [] { withCar([](int c) {
-                g::SET_VEHICLE_FIXED(c); g::SET_VEHICLE_DIRT_LEVEL(c, 0); g::SET_VEHICLE_ENGINE_HEALTH(c, 1000); g::SET_VEHICLE_ENGINE_ON(c, true, true, false); }); }),
+                g::SET_VEHICLE_FIXED(c); straighten(c); g::SET_VEHICLE_DIRT_LEVEL(c, 0); g::SET_VEHICLE_ENGINE_HEALTH(c, 1000); g::SET_VEHICLE_ENGINE_ON(c, true, true, false); }); }),
             action("Max upgrades", "Best engine, brakes, turbo, armor and body parts.", [] { withCar(maxOut); }),
             toggle("Unbreakable car", "No damage, no flat tires.", &unbreakable),
             toggle("Boost", "Hold E to rocket forward. Controller: click the left stick.", &boost),
@@ -150,7 +153,7 @@ Page &carPage() {
             toggle("Spawn fully upgraded", "Every car you spawn comes maxed out.", &upgraded),
             link("Newest online cars", "The latest GTA Online cars your game has.", &newestPage()),
         };
-        garageItems(p);
+        crashItems(p); garageItems(p);
         for (int c = 0; c < static_cast<int>(std::size(CLASSES)); ++c) p.items.push_back(link(CLASSES[c], "Story and online, A to Z.", &classPage(c)));
     }
     return p;
