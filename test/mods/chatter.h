@@ -1,0 +1,32 @@
+    } else if (mode == "chatter") {
+        static int roll = 0;
+        fakes[id::GET_RANDOM_INT_IN_RANGE] = [] { ret(std::min(roll, static_cast<int>(args[1]) - 1)); };
+        tap(VK_F5); check(menuOpen(), "menu opens");
+        Page &six = enter(mainPage(), "GTA 6 mode"); to(six, "GTA 6 mode"); if (!sixIsOn()) tap(VK_RETURN);
+        for (const Item &i : chatterMod.page().items) if (i.hint.size() >= 60) check(false, i.hint.c_str());
+        home(); tap(VK_F5); check(!menuOpen(), "menu closed");
+        const auto tapKey = [](int k) { run(20); keys[k] = true; run(3); keys[k] = false; run(3); };
+        // the pretend people stand around x 10..16, y 20; look at them from 5 m
+        myX = 5; myY = 20; camYaw = -90; mySpeed = 0; cash_ = 1000;
+        run(200); check(shows("Flip them off") && shows("Compliment"), "prompts for someone a few steps away"); run(500); check(!shows("Flip them off"), "and they go away again if you ignore them");
+        said.clear(); fightsWithMe = 0; myX = 90; run(40); myX = 5; run(100); tapKey('R'); check(said["GENERIC_INSULT_HIGH"] && fightsWithMe, "flipping off gets a fight");
+        run(400); tapKey('T'); check(lastToast == "They liked that.", "a compliment lands");
+        roll = 0; run(400); tapKey('E'); check(!lastToast.empty(), "asking works");
+        fakes[id::IS_PED_STILL] = [] { ret(1); };
+        run(400); tapKey('E'); check(!blipsMade.empty(), "listening in gives a tip on the map");
+        missionOn = true; run(5); check(entities.empty() && blipsMade.empty(), "a mission clears the tip"); missionOn = false;
+        roll = 3; run(400); tapKey('E'); check(lastToast.find('"') == 0 && blipsMade.empty(), "or just gossip");
+        fakes[id::IS_PED_USING_SCENARIO] = [] { ret(1); };
+        run(400); tapKey('E'); check(cash_ == 980, "tipping a musician costs $20");
+        roll = 0; fakes[id::IS_PED_USING_SCENARIO] = [] { ret(0); }; run(400); tapKey('E'); check(!blipsMade.empty(), "another tip");
+        home(); to(mainPage(), "Turn everything off"); tap(VK_RETURN); run(10);
+        check(entities.empty() && blipsMade.empty(), "turn everything off leaves nothing behind");
+        six.sel = 0; home(); Page &again = enter(mainPage(), "GTA 6 mode"); to(again, "GTA 6 mode"); if (!sixIsOn()) tap(VK_RETURN); home(); tap(VK_F5);
+        static int driver = 0;
+        fakes[id::IS_PED_IN_ANY_VEHICLE] = [] { ret((static_cast<int>(args[0]) == 1 ? inCar != 0 : driver != 0) ? 1 : 0); };
+        fakes[id::GET_VEHICLE_PED_IS_IN] = [] { ret(static_cast<int>(args[0]) == 1 ? inCar : 201); };
+        fakes[id::GET_PED_IN_VEHICLE_SEAT] = [] { ret(driver); };
+        myX = 8; driver = 105; inCar = 200; carSpeed = mySpeed = 0; roll = 0; run(400); check(shows("Flip off the driver") && shows("Yell at them"), "from the car, at the driver next to you");
+        tapKey('T'); check(lastToast == "They lean on the horn.", "they honk");
+        roll = 1; run(400); tapKey('R'); check(lastToast == "They drive off.", "or drive off");
+        inCar = 0; driver = 0; run(400); check(lastToast.find("remembers you") != std::string::npos || lastToast.find("waves") != std::string::npos || lastToast == "They drive off.", "memory does not spam");

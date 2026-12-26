@@ -22,7 +22,7 @@ constexpr float RAD = 0.017453f, REACH = 120;
 
 static void setLook(const char *want) {
     if (want == lookOn) return;
-    if (want) { g::SET_TIMECYCLE_MODIFIER(want); g::SET_TIMECYCLE_MODIFIER_STRENGTH(1.0f); } else g::CLEAR_TIMECYCLE_MODIFIER();
+    if (want) { g::SET_TIMECYCLE_MODIFIER(want); g::SET_TIMECYCLE_MODIFIER_STRENGTH(1.0f); } else { g::CLEAR_TIMECYCLE_MODIFIER(); setFilter(); }
     lookOn = want;
 }
 static void setBars(bool on) { if (on != barsOn) g::SET_WIDESCREEN_BORDERS(barsOn = on, 500); }

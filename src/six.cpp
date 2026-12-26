@@ -11,7 +11,7 @@
 #include <map>
 #include <string_view>
 
-static bool six, wheelOn = true, peopleOn = true, policeOn = true, crouchOn = true, fuelOn = true, carsOn = true, storesOn = true;
+static bool six, wheelOn = true, peopleOn = true, policeOn = true, fuelOn = true, carsOn = true, storesOn = true;
 
 bool onPad() { return !g::IS_USING_KEYBOARD_AND_MOUSE(0); }
 bool held(int control) { return g::IS_DISABLED_CONTROL_PRESSED(0, control) || g::IS_CONTROL_PRESSED(0, control); }
@@ -149,18 +149,22 @@ bool play(int ped, const char *dict, const char *name, int flag, int ms) {
     g::TASK_PLAY_ANIM(ped, dict, name, 8, -8, ms, flag, 0, false, false, false);
     return true;
 }
+static void nope(const char *why) { g::PLAY_SOUND_FRONTEND(-1, "ERROR", "HUD_FRONTEND_DEFAULT_SOUNDSET", false); toast(why); }
 static void useItem(int i) {
-    if (ITEM[i].most && !left_[i]) return toast("None left. You get more every day in the game.");
+    if (ITEM[i].most && !left_[i]) return nope("None left. You get more every day in the game.");
+    if ((i == Pills || i == Snack) && g::GET_ENTITY_HEALTH(me()) >= g::GET_ENTITY_MAX_HEALTH(me())) return nope("Your health is already full.");
+    if (i == Armor && g::GET_PED_ARMOUR(me()) >= 100) return nope("Your armor is already full.");
     switch (i) {
     case Pills: case Snack: heal(i == Pills ? 0.5f : 0.15f); play(me(), "mp_player_inteat@burger", "mp_player_int_eat_burger", 49, 1600); break;
     case Shot: g::SPECIAL_ABILITY_FILL_METER(g::PLAYER_ID(), true, 0); play(me(), "mp_player_intdrink", "loop_bottle", 49, 1600); break;
     case Armor: g::SET_PED_ARMOUR(me(), 100); break;
     case Smoke: case Binoculars:
-        if (myCar()) return toast("Get out of the car first.");
+        if (myCar()) return nope("Get out of the car first.");
         g::TASK_START_SCENARIO_IN_PLACE(me(), i == Smoke ? "WORLD_HUMAN_SMOKING" : "WORLD_HUMAN_BINOCULARS", 0, true); break;
     case Helmet: if (g::IS_PED_WEARING_HELMET(me())) g::REMOVE_PED_HELMET(me(), false); else g::GIVE_PED_HELMET(me(), false, 4096, -1); break;
     case FuelCan:
-        if (!lastCar || !g::DOES_ENTITY_EXIST(lastCar) || distanceTo(lastCar) > 5) return toast("Stand next to your car.");
+        if (!lastCar || !g::DOES_ENTITY_EXIST(lastCar) || distanceTo(lastCar) > 5) return nope("Stand next to your car.");
+        if (tanks[lastCar] > 0.99f) return nope("The tank is already full.");
         tanks[lastCar] = std::min(1.0f, tanks[lastCar] + 0.25f); toast("A quarter tank more."); break;
     }
     if (ITEM[i].most) --left_[i];
@@ -169,7 +173,7 @@ static void useItem(int i) {
 // ---- The car page of the wheel
 enum Part { Engine, Lights, Hazards, LeftSignal, RightSignal, Trunk, Hood, Roof, PARTS };
 static constexpr const char *PART[PARTS] = {"Engine", "Headlights", "Hazard lights", "Left signal", "Right signal", "Trunk", "Hood", "Roof"};
-static int blinking, lights;                   // blinking: 1 left, 2 right, 3 both
+int blinking; static int lights;                   // blinking: 1 left, 2 right, 3 both
 static bool engineOff;
 static void door(int car, int which) { if (g::GET_VEHICLE_DOOR_ANGLE_RATIO(car, which) > 0.1f) g::SET_VEHICLE_DOOR_SHUT(car, which, false); else g::SET_VEHICLE_DOOR_OPEN(car, which, false, false); }
 static void usePart(int car, int part) {
@@ -184,13 +188,19 @@ static void usePart(int car, int part) {
     case Trunk: door(car, 5); break;
     case Hood: door(car, 4); break;
     case Roof:
-        if (!g::IS_VEHICLE_A_CONVERTIBLE(car, false)) return toast("This roof doesn't open.");
+        if (!g::IS_VEHICLE_A_CONVERTIBLE(car, false)) return nope("This roof doesn't open.");
         if (g::GET_CONVERTIBLE_ROOF_STATE(car) == 0) g::LOWER_CONVERTIBLE_ROOF(car, false); else g::RAISE_CONVERTIBLE_ROOF(car, false);
     }
 }
 
 // ---- The wheel. Hold Tab or LB, point at something, let go. The game keeps running behind it.
 static struct { bool open = false; int tab = 0, pick = -1; float x = 0, y = 0; } wheel;
+static unsigned long long openedAt, pickedAt;
+static float ease(unsigned long long since, int ms = 120) {     // 0 to 1, quick at first
+    const auto t = nowMs();
+    const float left = 1 - std::clamp(t > since ? (t - since) / static_cast<float>(ms) : 0.0f, 0.0f, 1.0f);
+    return 1 - left * left;
+}
 enum Tab { GunTab, ItemTab, CarTab };
 static const char *const TABS[] = {"WEAPONS", "ITEMS", "VEHICLE"};
 void click(const char *name) { g::PLAY_SOUND_FRONTEND(-1, name, "HUD_FRONTEND_DEFAULT_SOUNDSET", false); }
@@ -204,11 +214,12 @@ static void wheelChoose() {
     if (i == 0) return hold(FIST);
     if (i == 7) {
         const int car = trunkCar();
-        if (!car) return toast("Stand at your car's trunk to swap guns.");
+        if (!car) return nope("Stand at your car's trunk to swap guns.");
         g::SET_VEHICLE_DOOR_OPEN(car, 5, false, false);
         return menuShow(trunkPage());
     }
     if (const unsigned gun = onMe().gun[i - 1]) hold(gun);
+    else nope("Nothing in that slot yet.");
 }
 // The look follows GTA 6's: see-through cards in a ring, the picked one bright with a white edge, names only in the middle.
 static constexpr Tint STRIP{40, 38, 46}, TEAL{37, 209, 185}, NAVY{25, 28, 45}, INK{30, 30, 35};
@@ -281,9 +292,10 @@ static void wheelDraw() {
     corners();
     std::string title, role, note;
     const int car = trunkCar();
+    const float in = 0.88f + 0.12f * ease(openedAt), grow = ease(pickedAt);
     for (int i = 0; i < 8; ++i) {              // slots are drawn even when empty, with a plus
         const bool on = i == wheel.pick;
-        const float x = mid(CX[i]), y = CY[i], w = on ? 0.103f : 0.098f, h = on ? 0.120f : 0.112f, strip = y + h / 2 - 0.015f, icon = y - 0.014f;
+        const float x = mid(0.5f + (CX[i] - 0.5f) * in), y = 0.48f + (CY[i] - 0.48f) * in, w = on ? 0.098f + 0.006f * grow : 0.098f, h = on ? 0.112f + 0.009f * grow : 0.112f, strip = y + h / 2 - 0.015f, icon = y - 0.014f;
         const int what = WHERE[i];
         const Mine *m = wheel.tab == GunTab && what >= 1 && what <= SLOTS && onMe().gun[what - 1] ? gunBy(onMe().gun[what - 1]) : nullptr;
         if (on) for (int s = 0; s < 10; ++s) rect(x, y - h / 2 + h / 10 * (s + 0.5f), w, h / 10, {255, 255, 255}, 122 - s * 7);
@@ -354,7 +366,7 @@ static void wheelTick() {
         }
         return;
     }
-    if (!wheel.open) { wheel = {true, car ? CarTab : GunTab, -1, 0, 0}; g::TRIGGER_SCREENBLUR_FADE_IN(150); click("SELECT"); }
+    if (!wheel.open) { wheel = {true, car ? CarTab : GunTab, -1, 0, 0}; g::TRIGGER_SCREENBLUR_FADE_IN(150); click("SELECT"); openedAt = nowMs(); }
     block({1, 2, 24, 25, 38, 44, 45, 46, 51, 52, 68, 69, 70, 80, 85, 86, 91, 92, 106, 114, 140, 141, 142, 206, 257, 263, 264});
     if (next.hit(pad ? g::IS_DISABLED_CONTROL_PRESSED(2, 206) || g::IS_CONTROL_PRESSED(2, 206) : keyDown('E'))) { wheel.tab = (wheel.tab + 1) % (car ? 3 : 2); wheel.pick = -1; wheel.x = wheel.y = 0; click("NAV_LEFT_RIGHT"); }
     if (wheel.tab == CarTab && !car) wheel.tab = GunTab;
@@ -367,12 +379,12 @@ static void wheelTick() {
     int pick = wheel.pick;
     if (far > 0.5f) pick = static_cast<int>(std::lround(std::atan2(wheel.x, -wheel.y) / 0.7853982f) + 8) % 8;
     if (up || down) { pick = (std::max(pick, up ? 0 : -1) + (up ? 7 : 1)) % 8; wheel.x = wheel.y = 0; }
-    if (pick != wheel.pick) { wheel.pick = pick; click("NAV_UP_DOWN"); }
+    if (pick != wheel.pick) { wheel.pick = pick; pickedAt = nowMs(); click("NAV_UP_DOWN"); }
     wheelDraw();
 }
 
 // ---- People: stop next to someone with no gun out and the camera moves in, then pick what to say or do.
-struct Met { int insults = 0; bool ours = false, tied = false, robbed = false; unsigned long long until = 0; const char *answer = nullptr, *backup = nullptr, *move = nullptr; unsigned long long at = 0; };
+struct Met { int insults = 0; bool ours = false, tied = false, robbed = false; unsigned long long until = 0; const char *answer = nullptr, *backup = nullptr, *move = nullptr; unsigned long long at = 0; int greets = 0; unsigned long long callAt = 0; };
 static std::map<int, Met> met;                 // people we've taken over from the game for a while
 enum Holding { Nobody, Shield, Shoulder };
 static int heldPed; static Holding holding_;
@@ -385,8 +397,9 @@ static Met &meet(int ped, int ms) {
     m.until = nowMs() + ms;
     return m;
 }
-static void forget(int ped) {
+static void forget(int ped, bool posedByUs) {
     if (!g::DOES_ENTITY_EXIST(ped)) return;
+    if (posedByUs) g::CLEAR_PED_TASKS(ped);      // no one is left cuffed or on the phone for good
     g::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(ped, false);
     g::SET_ENTITY_AS_NO_LONGER_NEEDED(&ped);
 }
@@ -430,10 +443,10 @@ struct Option { const char *label; std::function<void()> run; };
 static std::vector<Option> optionsFor(int ped, bool gun) {
     std::vector<Option> o;
     if (holding_ == Shield) return {
-        {"Let go", [] { const int p = heldPed; letGo(); g::TASK_SMART_FLEE_PED(p, me(), 80, 15000, false, false); met[p].until = nowMs() + 15000; }},
+        {"Let go", [] { const int p = heldPed; letGo(); g::TASK_SMART_FLEE_PED(p, me(), 80, 15000, false, false); Met &m = met[p]; m.until = nowMs() + 20000; if (p % 2) m.callAt = nowMs() + 6000; }},
         {"Tie up", [] { const int p = heldPed; letGo(); Met &m = meet(p, 600000); m.tied = true; g::TASK_STAND_STILL(p, -1); if (witness.ped == p) witness.ped = 0; }},
         {"Take their cash", [] { takeCash(heldPed, met[heldPed]); }},
-        {"Shove", [] { met[heldPed].until = nowMs() + 9000; letGo(true); }}};
+        {"Shove", [] { Met &m = met[heldPed]; m.until = nowMs() + 20000; if (heldPed % 2) m.callAt = nowMs() + 8000; letGo(true); }}};
     if (holding_ == Shoulder) return {{"Put down", [] { const int p = heldPed; letGo(); met[p].tied = true; g::TASK_STAND_STILL(p, -1); }}};
     if (!ped) return o;
     if (!g::IS_PED_HUMAN(ped)) return {
@@ -449,7 +462,10 @@ static std::vector<Option> optionsFor(int ped, bool gun) {
             Met &m = meet(ped, 12000);
             say(me(), "GENERIC_INSULT_MED");
             if (!m.robbed && ped % 5 == 0) { say(ped, "FIGHT", "GENERIC_CURSE_HIGH"); g::TASK_COMBAT_PED(ped, me(), 0, 16); return; }     // one in five fights back
-            g::TASK_HANDS_UP(ped, 9000, me(), -1, false); takeCash(ped, m);
+            takeCash(ped, m);
+            if (ped % 5 == 1) g::TASK_SMART_FLEE_PED(ped, me(), 80, 12000, false, false);      // throws it down and runs
+            else if (ped % 5 == 2) g::TASK_COWER(ped, 9000);
+            else g::TASK_HANDS_UP(ped, 9000, me(), -1, false);
         }}); return o; }
     if (isCop(ped)) {
         if (stars == 1) o.push_back({"Defuse", [ped] {
@@ -465,7 +481,16 @@ static std::vector<Option> optionsFor(int ped, bool gun) {
         if (dice(10) < 7) { m.insults = 0; g::CLEAR_PED_TASKS(ped); if (witness.ped == ped) { witness.ped = 0; toast("They won't call the police."); } answer(ped, m, "APOLOGY_NO_TROUBLE", "GENERIC_WHATEVER", "gesture_easy_now"); }
         else answer(ped, m, "GENERIC_INSULT_MED", nullptr, "gesture_no_way");
     }});
-    else o.push_back({"Greet", [ped] { Met &m = meet(ped, 9000); say(me(), "GENERIC_HI"); gesture(me(), "gesture_hello"); answer(ped, m, "GENERIC_HI", "GENERIC_HOWS_IT_GOING", "gesture_hello"); }});
+    else o.push_back({"Greet", [ped] {
+        Met &m = meet(ped, 9000);
+        say(me(), "GENERIC_HI"); gesture(me(), "gesture_hello");
+        const int hour = g::GET_CLOCK_HOURS();
+        if (m.robbed) answer(ped, m, "GENERIC_FRIGHTENED_MED", "GENERIC_NO", "gesture_no_way");
+        else if (++m.greets > 2) answer(ped, m, "GENERIC_BYE", "GENERIC_WHATEVER", "gesture_shrug_soft");
+        else if (m.greets == 2) answer(ped, m, "CHAT_STATE", "GENERIC_HOWS_IT_GOING", "gesture_point");
+        else if (hour >= 23 || hour < 5) answer(ped, m, "GENERIC_WHATEVER", "GENERIC_BYE", "gesture_shrug_soft");     // nobody likes a stranger at night
+        else answer(ped, m, "GENERIC_HI", "GENERIC_HOWS_IT_GOING", ped % 3 ? "gesture_hello" : "gesture_nod_yes_soft");
+    }});
     o.push_back({angry ? "Provoke" : "Taunt", [ped] {
         Met &m = meet(ped, 15000);
         say(me(), "GENERIC_INSULT_MED"); gesture(me(), "gesture_you_hard");
@@ -474,7 +499,9 @@ static std::vector<Option> optionsFor(int ped, bool gun) {
         else { say(ped, "GENERIC_FRIGHTENED_HIGH", "GENERIC_SHOCKED_HIGH"); g::TASK_SMART_FLEE_PED(ped, me(), 60, 12000, false, false); }
         stopTalking();                         // the camera and buttons are yours again for the fight
     }});
-    o.push_back({"Question", [ped] { Met &m = meet(ped, 11000); gesture(me(), "gesture_what_soft"); answer(ped, m, m.insults ? "GENERIC_WHATEVER" : "CHAT_STATE", "GENERIC_WHATEVER", ped % 2 ? "gesture_shrug_soft" : "gesture_point"); }});
+    o.push_back({"Question", [ped] { Met &m = meet(ped, 11000); gesture(me(), "gesture_what_soft"); answer(ped, m, m.robbed ? "GENERIC_NO" : m.insults ? "GENERIC_WHATEVER" : m.greets ? "CHAT_RESP" : "CHAT_STATE", "GENERIC_WHATEVER", ped % 2 ? "gesture_shrug_soft" : "gesture_point");
+        if (m.greets && !m.insults && !m.robbed && ped % 4 == 0) { g::TASK_FOLLOW_TO_OFFSET_OF_ENTITY(ped, me(), 0.8f, -0.8f, 0, 1, 8000, 1.5f, true); toast("They walk with you a moment."); }
+    }});
     o.push_back({"Grab", [ped] { grab(ped, Shield); }});
     return o;
 }
@@ -488,7 +515,7 @@ static int someoneAhead(float reach) {
         if (ped == me() || !g::DOES_ENTITY_EXIST(ped)) continue;
         const Vec3 at = g::GET_ENTITY_COORDS(ped, false);
         const float d = apart(mine, at);
-        if (d >= reach || !watching(mine, at) || g::IS_PED_DEAD_OR_DYING(ped, true) || g::IS_PED_IN_ANY_VEHICLE(ped, false) || isMine(ped) || (g::IS_ENTITY_A_MISSION_ENTITY(ped) && !met.count(ped))) continue;
+        if (d >= reach || !watching(mine, at) || g::IS_PED_DEAD_OR_DYING(ped, true) || g::IS_PED_IN_ANY_VEHICLE(ped, false) || g::IS_PED_RUNNING(ped) || g::IS_PED_SPRINTING(ped) || isMine(ped) || (g::IS_ENTITY_A_MISSION_ENTITY(ped) && !met.count(ped))) continue;
         reach = d; best = ped;
     }
     return best;
@@ -502,7 +529,7 @@ static int talkTo(unsigned long long t) {      // who you're talking to, 0: nobo
     if (last && (!g::DOES_ENTITY_EXIST(last) || distanceTo(last) > 3.5f)) last = 0;      // step away and back to talk again
     const bool busy = posed || speed > 2.2f || held(25) || atLockedCar() || g::IS_PED_IN_MELEE_COMBAT(me()) || g::IS_PED_RAGDOLL(me()) || g::IS_PED_SWIMMING(me()) || g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID()) > 1 || !g::IS_PLAYER_CONTROL_ON(g::PLAYER_ID());
     if (talking) {
-        if (busy || !g::DOES_ENTITY_EXIST(talking) || g::IS_PED_DEAD_OR_DYING(talking, true) || distanceTo(talking) > 3.2f || t > talkUntil || upset(talking)) { last = talking; stopTalking(); }
+        if (busy || !g::DOES_ENTITY_EXIST(talking) || g::IS_PED_DEAD_OR_DYING(talking, true) || distanceTo(talking) > 3.2f || t > talkUntil || upset(talking)) { last = talking; stopTalking(); looked = t + 800; }
         return talking;
     }
     if (t < looked) return 0;
@@ -520,27 +547,39 @@ static int talkTo(unsigned long long t) {      // who you're talking to, 0: nobo
     }
     return ped;
 }
+static float slide;                            // how far right a row still is while it comes in
 void optionRow(float y, const char *key, const char *label) {
     static constexpr float H = 0.036f;
-    const float wide = squash();
-    g::DRAW_RECT(0.985f - 0.14f * wide, y + H / 2, 0.28f * wide, H - 0.004f, DARK.r, DARK.g, DARK.b, 190, false);
-    g::DRAW_RECT(0.985f - 0.018f * wide, y + H / 2, 0.036f * wide, H - 0.004f, PINK.r, PINK.g, PINK.b, 235, false);
-    drawText(key, 0.985f - 0.018f * wide, y + 0.004f, 0.36f, 4, 255, 255, 255, 255, 1);
-    drawText(label, 0.985f - 0.046f * wide, y + 0.004f, 0.36f, 4, 240, 240, 245, 255, 2);
+    const float wide = squash(), right = 0.985f + slide;
+    g::DRAW_RECT(right - 0.14f * wide, y + H / 2, 0.28f * wide, H - 0.004f, DARK.r, DARK.g, DARK.b, 190, false);
+    g::DRAW_RECT(right - 0.018f * wide, y + H / 2, 0.036f * wide, H - 0.004f, PINK.r, PINK.g, PINK.b, 235, false);
+    drawText(key, right - 0.018f * wide, y + 0.004f, 0.36f, 4, 255, 255, 255, 255, 1);
+    drawText(label, right - 0.046f * wide, y + 0.004f, 0.36f, 4, 240, 240, 245, 255, 2);
 }
-static void peopleTickSix() {
-    static Press keys[4];
-    static int focus = 0; static unsigned long long looked = 0;
+static void keepPeople() {
     const auto t = nowMs();
     for (auto it = met.begin(); it != met.end();) {
         const int ped = it->first; Met &m = it->second;
         const bool gone = !g::DOES_ENTITY_EXIST(ped) || g::IS_PED_DEAD_OR_DYING(ped, true);
         if (ped == heldPed && gone) letGo();
-        if (gone || (ped != heldPed && ped != talking && (t > m.until || distanceTo(ped) > 70))) { forget(ped); it = met.erase(it); continue; }
+        if (gone || (ped != heldPed && ped != talking && (t > m.until || distanceTo(ped) > 70))) { forget(ped, !gone && (m.tied || ped == witness.ped)); it = met.erase(it); continue; }
         if (m.answer && t >= m.at) { say(ped, m.answer, m.backup); gesture(ped, m.move); m.answer = nullptr; }
+        if (m.callAt && t >= m.callAt && ped != heldPed) {      // they got away, and now they phone it in
+            m.callAt = 0;
+            if (policeOn && !witness.ped && !g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID())) {
+                witness = {ped, 1, t + 8000}; m.until = t + 20000;
+                g::CLEAR_PED_TASKS(ped); g::TASK_START_SCENARIO_IN_PLACE(ped, "WORLD_HUMAN_STAND_MOBILE", 0, true); say(ped, "PHONE_CALL_COPS", "GENERIC_SHOCKED_HIGH");
+                toast("They're calling the police.");
+            }
+        }
         if (m.tied && ped != heldPed && !g::IS_ENTITY_PLAYING_ANIM(ped, CUFFED, "idle", 3)) play(ped, CUFFED, "idle", 49);
         ++it;
     }
+}
+static void peopleTickSix() {
+    static Press keys[4];
+    static int focus = 0, shown = 0; static unsigned long long looked = 0, shownAt = 0;
+    const auto t = nowMs();
     if (heldPed && (myCar() || g::IS_PED_RAGDOLL(me()) || g::IS_PED_SWIMMING(me()))) letGo();
     if (heldPed) {                             // keep both of you in the pose
         const bool shield = holding_ == Shield;
@@ -557,7 +596,8 @@ static void peopleTickSix() {
         else if (!held(25)) focus = 0;
         else if (t >= looked) { looked = t + 150; focus = someoneAhead(9); }
     }
-    if (!heldPed && !focus) return;
+    if (!heldPed && !focus) { shown = 0; return; }
+    if (shown != (heldPed ? heldPed : focus)) { shown = heldPed ? heldPed : focus; shownAt = t; }
     if (focus && !g::DOES_ENTITY_EXIST(focus)) { focus = 0; return; }
     const auto options = optionsFor(focus, gun && !heldPed);
     if (options.empty()) return;
@@ -571,10 +611,19 @@ static void peopleTickSix() {
     int chosen = -1;
     const float h = 0.036f, top = 0.90f - h * options.size();
     for (size_t i = 0; i < options.size(); ++i) {
+        slide = 0.05f * (1 - ease(shownAt + 60 * i));
         optionRow(top + h * i, pad ? PADNAME[i] : KEYNAME[i], options[i].label);
+        slide = 0;
         if (keys[i].hit(pad ? g::IS_DISABLED_CONTROL_PRESSED(2, PADS[i]) || g::IS_CONTROL_PRESSED(2, PADS[i]) : keyDown(KEYS[i]))) chosen = static_cast<int>(i);
     }
-    if (talking) drawText(!g::IS_PED_HUMAN(focus) ? "Animal" : isCop(focus) ? "Police" : "Stranger", 0.985f, top - 0.034f, 0.36f, 4, 255, 255, 255, 255, 2);
+    if (talking) {
+        const bool human = g::IS_PED_HUMAN(focus), cop = human && isCop(focus);
+        const auto it = met.find(focus);
+        const Met m = it == met.end() ? Met{} : it->second;
+        const char *mood = !human ? "Curious" : cop ? "Keeping an eye on you" : witness.ped == focus ? "Calling it in" : m.robbed ? "Shaken" : m.insults ? "Annoyed" : m.greets ? "Friendly" : "Minding their business";
+        drawText(!human ? "Animal" : cop ? "Police" : "Stranger", 0.985f, top - 0.056f, 0.36f, 4, WHITE.r, WHITE.g, WHITE.b, 255, 2);
+        drawText(mood, 0.985f, top - 0.028f, 0.28f, 4, GREY.r, GREY.g, GREY.b, 255, 2);
+    }
     if (chosen >= 0) { talkUntil = t + 9000; options[chosen].run(); }
 }
 
@@ -593,7 +642,8 @@ static unsigned looks(int d) {                 // how that detail looks right no
 }
 static bool matches(int d) { return file[d].known && file[d].as == looks(d); }
 static void sixCloseFile() { for (auto &f : file) f = {}; fileUntil = 0; worst = 0; sixth = false; spottedSince = 0; }
-void sixCalm() { g::CLEAR_PLAYER_WANTED_LEVEL(g::PLAYER_ID()); starsWere = 0; sixCloseFile(); }
+unsigned long long calmedAt; bool crouchOn = true;
+void sixCalm() { calmedAt = nowMs(); g::CLEAR_PLAYER_WANTED_LEVEL(g::PLAYER_ID()); starsWere = 0; sixCloseFile(); }
 static void setStars(int n) { g::SET_PLAYER_WANTED_LEVEL(g::PLAYER_ID(), n, false); g::SET_PLAYER_WANTED_LEVEL_NOW(g::PLAYER_ID(), false); starsWere = n; }
 void crime(int stars, bool alarm) {
     if (g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID()) >= stars || (!policeOn && !alarm)) return;
@@ -716,7 +766,7 @@ static void fuelTick(float dt) {
     if (g::GET_IS_VEHICLE_ENGINE_RUNNING(car)) fuel = std::max(0.0f, fuel - dt * (0.00008f + speed * 0.000014f));
     if (fuel <= 0) g::SET_VEHICLE_ENGINE_ON(car, false, true, true);
     if (fuel < 0.1f && !warned) { warned = true; toast(fuel > 0 ? "Low on fuel. Gas stations and the fuel can help." : "Out of fuel. Use the fuel can on the items wheel."); }
-    const auto settle = [&] { if (paid >= 1) { pay(-static_cast<int>(paid)); toast("Fuel: $" + std::to_string(static_cast<int>(paid)) + "."); } paid = 0; };
+    const auto settle = [&] { if (paid >= 1) { pay(-std::min(static_cast<int>(paid), cashNow())); toast("Fuel: $" + std::to_string(static_cast<int>(paid)) + "."); } paid = 0; };
     bool pump = false;
     if (speed < 1) { const Vec3 at = g::GET_ENTITY_COORDS(car, false); for (const auto &p : PUMPS) pump |= apart(at, vec(p[0], p[1], p[2])) < 14; }
     if (pump && fuel < 0.98f && !menuOpen() && !wheel.open) {
@@ -734,7 +784,13 @@ static void fuelTick(float dt) {
 
 static void everythingBack() {
     wheelClose(false); stopTalking(); letGo(); stand(); breakInStop(); storeStop();
-    for (const auto &e : met) forget(e.first);
+    for (const auto &e : met) forget(e.first, e.second.tied || e.first == witness.ped);
+    if (lastCar && g::DOES_ENTITY_EXIST(lastCar)) {       // blinkers, lights and an engine we cut
+        if (blinking) { g::SET_VEHICLE_INDICATOR_LIGHTS(lastCar, 0, false); g::SET_VEHICLE_INDICATOR_LIGHTS(lastCar, 1, false); }
+        if (lights) g::SET_VEHICLE_LIGHTS(lastCar, 0);
+        if (engineOff || (tanks.count(lastCar) && tanks[lastCar] <= 0)) g::SET_VEHICLE_ENGINE_ON(lastCar, true, true, false);
+    }
+    blinking = lights = 0; engineOff = false;
     met.clear(); witness.ped = 0; sixCloseFile(); starsWere = g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID());
 }
 static bool running;
@@ -753,6 +809,8 @@ void sixTick() {
         g::HIDE_HUD_COMPONENT_THIS_FRAME(2);
         ammoText(g::GET_SELECTED_PED_WEAPON(me()), fromRight(0.962f), 0.112f, 0.46f);
     }
+    if (!policeOn && witness.ped) witness.ped = 0;
+    keepPeople();
     if (peopleOn && !peopleAreFighting()) peopleTickSix(); else { stopTalking(); letGo(); }
     if (carsOn) breakInTick(g::GET_FRAME_TIME()); else breakInStop();
     if (storesOn) storeTick(g::GET_FRAME_TIME()); else storeStop();

@@ -10,7 +10,7 @@ struct Mod {
     void (*tick)();                            // every frame, never during a mission, a cutscene or CHAOS, or while you're dead. Must cost nothing when idle.
     void (*stop)();                            // end what's running and delete what it made. Also called when one of those starts. Must be fine to call twice.
 };
-extern const Mod jobsMod, racesMod, heistsMod, copsMod, empireMod, gamesMod, powersMod, stuntsMod, gadgetsMod, stormsMod, cameraMod, socialMod, wildlifeMod, streetlifeMod, partnerMod, dailyMod;
+extern const Mod jobsMod, racesMod, heistsMod, copsMod, empireMod, gamesMod, powersMod, stuntsMod, gadgetsMod, stormsMod, cameraMod, socialMod, wildlifeMod, streetlifeMod, partnerMod, dailyMod, movesMod, hudMod, chatterMod, policeMod, beachMod, phoneMod, drivingMod, nightMod, servicesMod, burgleMod;
 void modsLoad(); void modsTick();
 void modLinks(Page &page, In where);           // adds the rows for that page
 bool sixIsOn();

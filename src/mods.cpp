@@ -5,8 +5,9 @@
 #include <cmath>
 
 static const Mod *const MODS[] = {&partnerMod, &socialMod, &streetlifeMod, &wildlifeMod, &dailyMod, &jobsMod, &racesMod, &heistsMod, &copsMod, &empireMod, &gamesMod,
-    &powersMod, &stuntsMod, &gadgetsMod, &stormsMod, &cameraMod};
-bool posed;
+    &powersMod, &stuntsMod, &gadgetsMod, &stormsMod, &cameraMod, &hudMod, &policeMod, &beachMod, &phoneMod, &drivingMod, &nightMod, &servicesMod, &burgleMod,
+    &movesMod, &chatterMod};                   // last: their small prompts only get a key nobody else wants
+bool posed, phoneOpen, drunk;
 static bool busy, paused; static unsigned long long pausedFor;
 static void (*activityStop)();
 static std::string bigTitle, bigSmall; static unsigned long long bigUntil;
@@ -22,7 +23,7 @@ void modsTick() {
     const auto t = nowMs();
     if (seen && g::IS_PAUSE_MENU_ACTIVE()) pausedFor += t - seen;
     seen = t;
-    if (busy) return;                          // a mod is waiting for a model, which runs frames
+    if (busy) { hudRow = 0; return; }                          // a mod is waiting for a model, which runs frames
     busy = true;
     const bool ok = allowed();
     static bool sixWas = false;
@@ -69,7 +70,7 @@ bool loadAnim(const char *dict) {
     for (const auto end = nowMs() + 2000; !g::HAS_ANIM_DICT_LOADED(dict); frame()) { if (nowMs() > end) return false; g::REQUEST_ANIM_DICT(dict); }
     return true;
 }
-bool canAsk() { return !menuOpen() && !handsBusy() && !atLockedCar() && !inStore(); }
+bool canAsk() { return !menuOpen() && !handsBusy() && !atLockedCar() && !inStore() && !phoneOpen; }
 bool ask(Key key, const char *label) {
     static const char *KEYS[] = {"E", "R", "T", "G"}, *PADS[] = {"A", "X", "R3", "B"};
     static constexpr int VK[] = {'E', 'R', 'T', 'G'}, PAD[] = {201, 203, 210, 202};

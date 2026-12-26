@@ -1,0 +1,36 @@
+    } else if (mode == "driving") {
+        static float pace = 0, cap = 540, stick = 0, health = 1000; static int belt = -1, lamp;
+        fakes[id::GET_PED_IN_VEHICLE_SEAT] = [] { ret(1); };
+        fakes[id::GET_ENTITY_SPEED] = [] { ret(pace); };
+        fakes[id::GET_ENTITY_SPEED_VECTOR] = [] { ret(vec(0, pace, 0)); };
+        fakes[id::IS_VEHICLE_ON_ALL_WHEELS] = [] { ret(1); };
+        fakes[id::GET_FRAME_TIME] = [] { ret(0.016f); };
+        fakes[id::GET_CONTROL_NORMAL] = [] { ret(stick); };
+        fakes[id::GET_VEHICLE_ENGINE_HEALTH] = [] { ret(health); };
+        fakes[id::SET_ENTITY_MAX_SPEED] = [] { cap = f(1); };
+        fakes[id::SET_PED_CONFIG_FLAG] = [] { if (args[1] == 32) belt = static_cast<int>(args[2]); };
+        fakes[id::SET_VEHICLE_INDICATOR_LIGHTS] = [] { lamp += args[2] ? 1 : -1; };
+        tap(VK_F5); check(menuOpen(), "menu opens");
+        Page &six = enter(mainPage(), "GTA 6 mode"); to(six, "GTA 6 mode"); tap(VK_RETURN);
+        menuShow(drivingMod.page()); run(2);
+        Page &p = drivingMod.page();
+        for (const Item &i : p.items) check(!wide(i.hint.c_str()), "hint is short");
+        for (const char *row : {"Seat belt", "0 to 60 timer"}) { to(p, row); tap(VK_RETURN); }
+        pick(p, "Heavier cars", 2);
+        while (menuOpen()) tap(VK_BACK);
+        inCar = 205; run(5);
+        tap('E'); check(belt == 0, "buckled up");
+        stick = -1; run(60); check(lamp == 1, "a long turn signals"); stick = 0; run(90); check(lamp == 0, "and stops");
+        pace = 20; run(3); check(shows("Timer"), "the timer runs");
+        pace = 30; run(3); check(lastToast.find("0 to 60") != std::string::npos && !ini["ModDrivingSixty"].empty(), "0 to 60 is saved");
+        health = 200; run(30); check(cap == 18 && shows("Damaged"), "a broken engine limps");
+        inCar = 0; run(3); check(cap == 540 && belt == 1, "leaving the car undoes it");
+        health = 1000; inCar = 205; pace = 0; run(3); tap('E'); missionOn = true; run(3); check(belt == 1, "a mission undoes it"); missionOn = false; run(3);
+        tap('E'); dead = true; run(3); check(belt == 1, "so does dying"); dead = false; run(3);
+        inCar = 0; run(3);
+        const auto ride_ = [&] { tap(VK_F5); menuShow(p); run(2); to(p, "Ride along"); tap(VK_RETURN); while (menuOpen()) tap(VK_BACK); run(30); };
+        ride_(); check(!entities.empty() && inCar && shows("Leave the ride"), "a cab takes you");
+        inCar = 0; run(5); check(entities.empty(), "getting out ends it");
+        ride_(); missionOn = true; run(5); missionOn = false; inCar = 0; run(3); check(!shows("Leave the ride"), "a mission ends the ride");
+        ride_(); cheatsOff(); run(5); check(!shows("Leave the ride"), "turn everything off ends it");
+        check(blipsMade.empty(), "no blips left");

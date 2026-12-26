@@ -1,5 +1,5 @@
 // GTA 6 mode: store robberies. The story already has its own: aim at the clerk and they fill a bag. This only adds to it, and never gives its clerk orders.
-#include "features.h"
+#include "mods.h"
 #include "natives.h"
 #include "six.h"
 #include <algorithm>
@@ -16,13 +16,24 @@ static Dial dial; static int turns; static bool cracking;
 
 bool inStore() { return here >= 0 && (robbing || called); }
 void storeStop() { if (cracking) { cracking = false; g::CLEAR_PED_TASKS(me()); } robbing = called = false; here = -1; clerk = 0; }
+// Customers get out of the way. The clerk and story people are left alone.
+static void customers() {
+    int n = 0;
+    for (int ped : nearbyPeds(12)) {
+        if (ped == clerk || !alive(ped) || g::GET_ENTITY_MODEL(ped) == joaat("mp_m_shopkeep_01")) continue;
+        if (n++ % 2) g::TASK_SMART_FLEE_PED(ped, me(), 80, -1, false, false);
+        else g::TASK_COWER(ped, 15000);
+    }
+}
 static void safeTick(float dt, Vec3 mine) {
     const auto &s = STORES[here];
     static Press go;
-    if (!s.sx || nowMs() < emptied[here] || apart(mine, vec(s.sx, s.sy, s.sz)) > 9) return;
+    if (!s.sx || apart(mine, vec(s.sx, s.sy, s.sz)) > 9) return;
+    if (playMs() < emptied[here]) { if (apart(mine, vec(s.sx, s.sy, s.sz)) < 2.2f) hudLine("The safe is empty for now.", GREY); return; }
     if (!cracking) {
         g::DRAW_MARKER(0, s.sx, s.sy, s.sz + 0.6f, 0, 0, 0, 0, 0, 0, 0.25f, 0.25f, 0.25f, PINK.r, PINK.g, PINK.b, 200, true, true, 2, false, nullptr, nullptr, false);
-        if (apart(mine, vec(s.sx, s.sy, s.sz)) > 2.2f || g::IS_PED_ARMED(me(), 4)) return;
+        if (apart(mine, vec(s.sx, s.sy, s.sz)) > 2.2f) return;
+        if (g::IS_PED_ARMED(me(), 4)) return hudLine("Put your gun away to crack the safe.");
         block({38, 46, 51});
         optionRow(0.858f, onPad() ? "A" : "E", "Crack the safe");
         if (go.hit(onPad() ? g::IS_CONTROL_PRESSED(2, 201) || g::IS_DISABLED_CONTROL_PRESSED(2, 201) : keyDown('E'))) { cracking = true; turns = 0; dial.start(); }
@@ -35,10 +46,12 @@ static void safeTick(float dt, Vec3 mine) {
     click("SELECT");
     if (++turns < 3) return dial.start();
     cracking = false; g::CLEAR_PED_TASKS(me());
-    emptied[here] = nowMs() + 96 * 60000;      // two days in the game
+    emptied[here] = playMs() + 96 * 60000;      // two days in the game
     int cash = 500 + dice(1001);
+    if (here == 4 || here == 10 || here == 18) cash += 500;      // the richer parts of town
     if (quietly) cash += cash / 4;
-    pay(cash); toast("Safe: $" + std::to_string(cash) + (quietly ? ". Nobody raised the alarm." : "."));
+    if (!pay(cash)) return toast("There's nowhere to put the money.");
+    toast("Safe: $" + std::to_string(cash) + (quietly ? ". Nobody raised the alarm." : "."));
 }
 void storeTick(float dt) {
     static unsigned long long next = 0; static Press shout;
@@ -57,23 +70,22 @@ void storeTick(float dt) {
         }
     }
     if (here < 0 || myCar() || menuOpen() || handsBusy()) return;
-    const bool on = clerk && g::DOES_ENTITY_EXIST(clerk) && g::IS_PED_ARMED(me(), 6) && g::IS_PLAYER_FREE_AIMING_AT_ENTITY(g::PLAYER_ID(), clerk);
-    if (on && !robbing && !called) { robbing = true; panic = 0; started = nowMs(); quietly = false; }
+    const bool there = clerk && g::DOES_ENTITY_EXIST(clerk) && g::IS_PED_ARMED(me(), 6);
+    const bool fired = there && !called && g::IS_PED_SHOOTING(me()) && distanceTo(clerk) < 10;
+    const bool on = there && (fired || g::IS_PLAYER_FREE_AIMING_AT_ENTITY(g::PLAYER_ID(), clerk));
+    if (on && !robbing && !called) { robbing = true; panic = fired ? 0.4f : 0; started = playMs(); quietly = false; customers(); toast("Keep your aim on the clerk while the bag fills."); }
     if (robbing) {
-        if (!clerk || nowMs() - started > 26000) { robbing = false; called = true; quietly = true; if (STORES[here].sx) toast("There's a safe out back."); }      // the bag takes about 20 seconds
+        if (!clerk || playMs() - started > 26000) { robbing = false; called = true; quietly = clerk != 0; if (STORES[here].sx) toast("There's a safe out back."); }      // the bag takes about 20 seconds
         else {
             panic += dt / (on ? 8.0f : 4.0f);  // faster when you look away
             block({45, 47, 58, 140});
             optionRow(0.858f, onPad() ? "B" : "G", "Shout at them");
-            if (shout.hit(onPad() ? g::IS_CONTROL_PRESSED(2, 202) || g::IS_DISABLED_CONTROL_PRESSED(2, 202) : keyDown('G')) && nowMs() > shouted) {
-                shouted = nowMs() + 2500; panic = std::max(0.0f, panic - 0.55f);
+            if (shout.hit(onPad() ? g::IS_CONTROL_PRESSED(2, 202) || g::IS_DISABLED_CONTROL_PRESSED(2, 202) : keyDown('G')) && playMs() > shouted) {
+                shouted = playMs() + 2500; panic = std::max(0.0f, panic - 0.55f);
                 say(me(), "GENERIC_INSULT_HIGH", "GENERIC_INSULT_MED", "SPEECH_PARAMS_FORCE_SHOUTED"); say(clerk, "SHOP_REACT_TO_SHOUT", "GUN_BEG");
             }
-            const float k = squash();
-            drawText("PANIC BUTTON", 0.5f, 0.805f, 0.36f, 4, 255, 255, 255, 255, 1);
-            g::DRAW_RECT(0.5f, 0.842f, 0.3f * k, 0.012f, 20, 20, 28, 210, false);
-            const float p = std::min(1.0f, panic);
-            g::DRAW_RECT(0.5f - 0.15f * k * (1 - p), 0.842f, 0.3f * k * p, 0.012f, 230, 45, 55, 255, false);
+            hudBar("Bag", (playMs() - started) / 26000.0f, WHITE);
+            hudBar("Panic button", std::min(1.0f, panic));
             if (panic >= 1) { robbing = false; called = true; toast("The clerk hit the panic button."); say(clerk, "PHONE_CALL_COPS", "GENERIC_FRIGHTENED_HIGH"); crime(2, true); }
         }
         return;

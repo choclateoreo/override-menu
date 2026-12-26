@@ -7,7 +7,7 @@ for %%d in (obj sobj) do if not exist build\%%d mkdir build\%%d
 if not exist build\tobj mkdir build\tobj
 cl /nologo /std:c++20 /utf-8 /W4 /EHsc /O1 /MT /DOVERRIDE_TEST /Fobuild\tobj\ test\updater_game.cpp src\platform.cpp /Fe:build\updater_game.exe /link user32.lib || exit /b 1
 lib /nologo /machine:x64 /def:src\hook.def /out:build\hook.lib >nul || exit /b 1
-set M=src\main.cpp src\menu.cpp src\player.cpp src\body.cpp src\cars.cpp src\garage.cpp src\guns.cpp src\people.cpp src\teleport.cpp src\world.cpp src\build.cpp src\chaos.cpp src\crash.cpp src\life.cpp src\six.cpp src\breakin.cpp src\stores.cpp src\mods.cpp src\mod_jobs.cpp src\mod_races.cpp src\mod_heists.cpp src\mod_cops.cpp src\mod_empire.cpp src\mod_games.cpp src\mod_powers.cpp src\mod_stunts.cpp src\mod_gadgets.cpp src\mod_storms.cpp src\mod_camera.cpp src\mod_social.cpp src\mod_wildlife.cpp src\mod_streetlife.cpp src\mod_partner.cpp src\mod_daily.cpp
+set M=src\main.cpp src\menu.cpp src\player.cpp src\body.cpp src\cars.cpp src\garage.cpp src\guns.cpp src\people.cpp src\teleport.cpp src\world.cpp src\build.cpp src\chaos.cpp src\crash.cpp src\life.cpp src\six.cpp src\breakin.cpp src\stores.cpp src\mods.cpp src\mod_jobs.cpp src\mod_races.cpp src\mod_heists.cpp src\mod_cops.cpp src\mod_empire.cpp src\mod_games.cpp src\mod_powers.cpp src\mod_stunts.cpp src\mod_gadgets.cpp src\mod_storms.cpp src\mod_camera.cpp src\mod_social.cpp src\mod_wildlife.cpp src\mod_streetlife.cpp src\mod_partner.cpp src\mod_daily.cpp src\mod_moves.cpp src\mod_hud.cpp src\mod_chatter.cpp src\mod_police.cpp src\mod_beach.cpp src\mod_phone.cpp src\mod_driving.cpp src\mod_night.cpp src\mod_services.cpp src\mod_burgle.cpp
 set P=
 if exist private\extra.cpp set P=private\extra.cpp
 set F=/nologo /std:c++20 /utf-8 /W4 /MP

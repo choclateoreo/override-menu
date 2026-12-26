@@ -91,6 +91,7 @@ int cashNow() {
 }
 bool pay(int change) {
     const char *stat = wallet();
+    if (change < 0 && cashNow() < -change) return false;      // nobody pays what they don't have
     if (stat) g::STAT_SET_INT(joaat(stat), static_cast<int>(std::clamp(0LL + cashNow() + change, 0LL, 2'000'000'000LL)), true);
     return stat;
 }

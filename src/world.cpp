@@ -22,7 +22,7 @@ void setWeather(const char *name) {
 void applyGravity() { g::SET_GRAVITY_LEVEL(moon || chaosMoon ? 1 : 0); }
 void applySlowMotion() { g::SET_TIME_SCALE(chaosSlow ? 0.35f : slowAim ? 0.3f : SPEEDS[slow]); }
 
-static void setFilter() {
+void setFilter() {
     if (filterId != -1 && g::GET_TIMECYCLE_MODIFIER_INDEX() == filterId) g::CLEAR_TIMECYCLE_MODIFIER();
     filterId = -1;
     if (!FILTERS[filter]) return;

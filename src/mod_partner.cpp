@@ -172,7 +172,7 @@ static void dailyGift() {
 }
 static void defend() {
     for (int ped : closestPeds(40)) {
-        if (ped == pal || !(g::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY(me(), ped, true) || (covering && g::IS_PED_IN_COMBAT(ped, me())))) continue;
+        if (ped == pal || !(g::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY(me(), ped, true) || g::IS_PED_IN_COMBAT(ped, me()))) continue;
         g::CLEAR_ENTITY_LAST_DAMAGE_ENTITY(me());
         g::TASK_COMBAT_PED(pal, ped, 0, 16);
         return;

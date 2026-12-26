@@ -1,13 +1,15 @@
 // GTA 6 mode: getting into locked parked cars. Pick the lock, clone the key of a fancy one, or smash the window, then hot-wire it.
-#include "features.h"
+#include "mods.h"
 #include "natives.h"
 #include "six.h"
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <set>
 
 static std::set<int> yours, cold;              // cars you've had, and cars you're in without a key
-static int target; static bool picking; static Dial dial; static unsigned long long giveUp;
+static std::map<int, unsigned long long> hot;  // stolen not long ago, until when
+static int target; static bool picking, seen, snaps; static Dial dial; static unsigned long long giveUp, began;
 enum Tier { Old, Normal, Fancy };
 static constexpr struct { float slack, seconds; int alarm; } HARD[] = {{0.38f, 1.0f, 25}, {0.27f, 1.5f, 70}, {0.18f, 2.2f, 100}};
 
@@ -49,6 +51,27 @@ bool Dial::turn(float dt, float slack, float seconds, float x, float y) {
     return fill >= 1;
 }
 static void stopPicking() { if (picking) { picking = false; g::CLEAR_PED_TASKS(me()); } }
+// Whoever is close and can see you at the door turns round and says so, once per try.
+static void witness() {
+    seen = true;
+    for (int ped : nearbyPeds(12))
+        if (alive(ped) && g::HAS_ENTITY_CLEAR_LOS_TO_ENTITY(ped, me(), 17)) {
+            g::TASK_TURN_PED_TO_FACE_ENTITY(ped, me(), 4000);
+            say(ped, "GENERIC_INSULT_HIGH", "GENERIC_INSULT_MED", "SPEECH_PARAMS_FORCE_SHOUTED");
+            return toast("Someone saw you at the door.");
+        }
+}
+// A stolen car stays hot: now and then somebody may report it.
+static void heat(int car) {
+    static unsigned long long check = 0;
+    const auto it = hot.find(car);
+    if (it == hot.end()) return;
+    if (playMs() >= it->second) { hot.erase(it); return toast("The car has cooled off."); }
+    hudLine("Hot car " + clockOf(static_cast<int>((it->second - playMs()) / 1000)), GREY);
+    if (playMs() < check) return;
+    check = playMs() + 15000;
+    if (it->second - playMs() < 165000 && !g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID()) && dice(100) < 15) crime(1, false);
+}
 static void alarm(int car, int chance) {
     const bool rings = dice(100) < chance;
     if (rings) { g::SET_VEHICLE_ALARM(car, true); g::START_VEHICLE_ALARM(car); }
@@ -69,8 +92,8 @@ static void hotwire(int car, float dt) {
     drawText("L", 0.5f - gap - 0.022f * squash(), y - 0.017f, 0.42f, 4, 255, 255, 255, 255, 1); drawText("R", 0.5f + gap + 0.022f * squash(), y - 0.017f, 0.42f, 4, 255, 255, 255, 255, 1);
     drawText(onPad() ? "Left stick right and right stick left, and hold" : "Hold A and D together to hot-wire it", 0.5f, 0.5f, 0.4f, 4, 255, 255, 255, 255, 1);
     if (together < 1) return;
-    in = 0; cold.erase(car); yours.insert(car);
-    g::SET_VEHICLE_ENGINE_ON(car, true, false, false); click("SELECT");
+    in = 0; cold.erase(car); yours.insert(car); hot[car] = playMs() + 180000;
+    g::SET_VEHICLE_ENGINE_ON(car, true, false, false); click("SELECT"); toast("The engine is running. This car is hot for a while.");
 }
 
 static void pick(float dt) {
@@ -80,43 +103,64 @@ static void pick(float dt) {
     const Vec3 door = doorOf(target);
     float x = 0.5f, y = 0.5f;
     if (!g::GET_SCREEN_COORD_FROM_WORLD_COORD(door.x, door.y, door.z + 0.3f, &x, &y)) x = y = 0.5f;
+    if (!seen && playMs() - began > 900) witness();
     if (dial.turn(dt, HARD[tier].slack, HARD[tier].seconds, std::clamp(x, 0.15f, 0.85f), std::clamp(y, 0.15f, 0.8f))) {
         const int car = target;
         stopPicking(); click("SELECT");
-        if (tier == Fancy) { yours.insert(car); toast("Key cloned."); } else cold.insert(car);
+        if (tier == Fancy) { yours.insert(car); hot[car] = playMs() + 180000; toast("Key cloned."); } else cold.insert(car);
         getIn(car, 1);
-    } else if (nowMs() > giveUp) { const int car = target; stopPicking(); target = 0; toast("You set off the alarm."); alarm(car, 100); }
+    } else if (snaps && playMs() - began > 4000 && dial.aim != 0 && dial.fill <= 0) {      // only a pick you are jiggling
+        stopPicking(); target = 0; click("ERROR"); toast("The pick snapped. Try again.");
+    } else if (playMs() > giveUp) { const int car = target; stopPicking(); target = 0; toast("You set off the alarm."); alarm(car, 100); }
 }
 
-void breakInStop() { stopPicking(); target = 0; }
+void breakInStop() {
+    stopPicking(); target = 0;
+    if (const int car = myCar(); car && cold.count(car)) g::SET_VEHICLE_ENGINE_ON(car, true, false, false);      // never leave a car that won't start
+}
 bool atLockedCar() { return target || picking; }
 void breakInTick(float dt) {
     static unsigned long long next = 0; static Press quiet, smash;
     if (const int car = myCar()) {
         stopPicking(); target = 0;
-        if (cold.count(car)) hotwire(car, dt); else yours.insert(car);
+        if (!cold.count(car)) { yours.insert(car); heat(car); }
+        else if (menuOpen() || handsBusy()) g::SET_VEHICLE_ENGINE_ON(car, false, true, true);     // A and D typed in the menu don't count
+        else hotwire(car, dt);
         return;
     }
-    if (yours.size() > 200) yours.clear();
-    std::erase_if(cold, [](int car) { return !g::DOES_ENTITY_EXIST(car); });
+    if (yours.size() > 200) {                  // forget the old ones, never the car you just left
+        const int last = g::GET_PLAYERS_LAST_VEHICLE();
+        std::erase_if(yours, [last](int car) { return car != last; });
+    }
     if (handsBusy() || posed || menuOpen() || (held(25) && !picking) || g::IS_PED_RAGDOLL(me())) return breakInStop();
-    if (picking) { if (!g::DOES_ENTITY_EXIST(target) || apart(g::GET_ENTITY_COORDS(me(), false), doorOf(target)) > 2.6f) return breakInStop(); return pick(dt); }
+    const bool pad = onPad();
+    const auto pressed = [pad](Press &p, int key, int button) { return p.hit(pad ? g::IS_DISABLED_CONTROL_PRESSED(2, button) || g::IS_CONTROL_PRESSED(2, button) : keyDown(key)); };
+    if (picking) {
+        if (!g::DOES_ENTITY_EXIST(target) || apart(g::GET_ENTITY_COORDS(me(), false), doorOf(target)) > 2.6f || g::GET_PED_IN_VEHICLE_SEAT(target, -1, false)) return breakInStop();
+        optionRow(0.822f, pad ? "B" : "G", "Stop picking");
+        if (pressed(smash, 'G', 202)) return breakInStop();
+        return pick(dt);
+    }
     if (nowMs() >= next) {
-        next = nowMs() + 250; target = 0;
+        next = nowMs() + 250;
+        const int before = target; target = 0;
+        // Gone cars give their numbers to new ones.
+        const auto gone = [](int car) { return !g::DOES_ENTITY_EXIST(car); };
+        std::erase_if(cold, gone); std::erase_if(yours, gone);
+        std::erase_if(hot, [gone](const auto &h) { return gone(h.first); });
         float best = 1.9f;
         for (int car : closestCars(7)) if (const float d = apart(g::GET_ENTITY_COORDS(me(), false), doorOf(car)); d < best && lockedCar(car)) { best = d; target = car; }
+        if (target && target != before) quiet.down = smash.down = true;     // a key already held doesn't count
     }
     if (!target) return;
     if (!g::DOES_ENTITY_EXIST(target)) { target = 0; return; }
     const Tier tier = tierOf(target);
     block({23, 47, 58, 140});
-    const bool pad = onPad();
     optionRow(0.822f, pad ? "Y" : "F", tier == Fancy ? "Clone the key" : "Pick the lock");
     if (tier != Fancy) optionRow(0.858f, pad ? "B" : "G", "Smash the window");
-    const auto pressed = [pad](Press &p, int key, int button) { return p.hit(pad ? g::IS_DISABLED_CONTROL_PRESSED(2, button) || g::IS_CONTROL_PRESSED(2, button) : keyDown(key)); };
     const bool a = pressed(quiet, 'F', 204), b = pressed(smash, 'G', 202);
     if (a) {
-        picking = true; dial.start(); giveUp = nowMs() + 10000;
+        picking = true; dial.start(); began = playMs(); giveUp = began + 10000; seen = false; snaps = dice(14) == 0;
         g::SET_ENTITY_HEADING(me(), g::GET_ENTITY_HEADING(target) - 90);
     } else if (b && tier != Fancy) {
         const int car = target;
