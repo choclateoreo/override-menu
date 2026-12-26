@@ -1,0 +1,42 @@
+# OVERRIDE
+
+A story mode menu for **GTA V Enhanced 1.0.1158.16** on PC. Clean list, keyboard or controller, and a big red CHAOS button.
+
+**Story mode only. Using it in GTA Online will get you banned.**
+
+## Get it
+1. Download **[OVERRIDE-DOUBLE-CLICK-ME.exe](https://github.com/choclateoreo/override-menu/releases/latest/download/OVERRIDE-DOUBLE-CLICK-ME.exe)**.
+2. Close GTA and double-click the file. It finds the game, backs up your saves to Documents, and adds the menu. If it can't find GTA, it shows you what to click.
+3. In the Rockstar launcher, Settings > General: turn BattlEye **off**.
+4. Start GTA, pick **STORY**, then press **F5** (controller: hold RB and press D-pad right).
+
+Windows may say "Windows protected your PC", because the file isn't signed. Click **More info**, then **Run anyway**.
+
+**Updates:** open **GTA Menu On-Off** on your desktop. It gets the newest version by itself.
+
+**Before GTA Online:** open **GTA Menu On-Off**, switch to ONLINE, then turn BattlEye back **on**.
+
+## What's in it
+- **Player:** god mode, fly through everything, turn into animals and aliens, invisible, never wanted, super jump, moves, walks, money
+- **Cars:** 900+ cars with the online ones, saved cars, paint, rainbow, plates, boost, flying car, car jump, rockets, autopilot
+- **Weapons:** all of them, gravity gun, and bullets that teleport, delete, launch, or turn into cars and cows
+- **People:** street fights, zombies, gang wars, bodyguards, pets, and making everyone do push-ups
+- **World:** weather, time, meteors, black hole, earthquake, traffic, slow motion, screen filters
+- **Teleport**, your own saved spots, **Build** with ramps and loops, and **Search everything**
+- **CHAOS:** 45 seconds to 5 minutes of nonsense, then everything goes back to normal
+
+## If something breaks
+- Nothing happens on F5: look at `ScriptHookV-CE.log` in the game folder. After a GTA update the menu stops loading until it's updated too.
+- F5 normally switches to Michael. Hold Alt to switch characters instead.
+- An online car vanishes: `OnlineCarSwitch=-1` in `Override.ini` (game folder) means the menu couldn't find the game's switch for them.
+- A save is broken: copy your files from `Documents\OVERRIDE save backups` to `Documents\Rockstar Games\GTAV Enhanced\Profiles`.
+
+## Building it
+Needs the Visual Studio 2026 C++ Build Tools and Python. Unzip the [ScriptHookV-CE 0.2.0](https://github.com/L3Hong/ScriptHookV-CE/releases/tag/v0.2.0) source into `vendor\shv-ce\source` and the Enhanced zip into `vendor\shv-ce\enhanced`, then run `tools\build-hook.bat`, `build.bat` and `package.bat`.
+
+- `python tools/natives.py` must pass after adding any `g::` call. It checks each one against the hook's table.
+- `sh test/all.sh` runs the menu inside a pretend GTA and presses every button.
+- `test/switch.py` and `test/update.py` test setup and updates on a copy of the game.
+
+## Credits
+Not made by or connected to Rockstar Games. Mod loader: ScriptHookV-CE 0.2.0 by L3Hong (MIT), with one change in `loader/DInput8Proxy.cpp` that avoids a crash with the Epic overlay. Full notices: `switch/licenses.txt`. Game data: alloc8or/gta5-nativedb-data and DurtyFree/gta-v-data-dumps.

@@ -1,0 +1,49 @@
+#pragma once
+#include "hook.h"
+#include "menu.h"
+Page &mainPage();
+Page &playerPage(); Page &carPage(); Page &gunPage(); Page &teleportPage(); Page &worldPage();
+Page &peoplePage(); Page &buildPage(); Page &movesPage();
+void bodyItems(Page &player); void garageItems(Page &cars);   // add their rows to those pages
+void playerTick(); void carTick(); void gunTick(); void worldTick(); void chaosTick(); void peopleTick(); void bodyTick(); void garageTick();
+
+void chaosToggle(); void chaosStop();
+int chaosLeft();                               // seconds left, 0 when off
+extern int chaosLength;
+bool chaosProtects();                          // also for a few seconds after, so you can land
+
+void remember(const char *key, bool *on, bool keep = false);   // saved to Override.ini; keep: "Turn everything off" leaves it alone
+void rememberNumber(const char *key, int *value, int below);
+void settingsSave();
+void session(bool *on);                        // not saved, but "Turn everything off" clears it
+void whenOff(std::function<void()> undo);      // runs on "Turn everything off"
+void runWhenOff();
+
+// A build can plug in one more page of its own.
+struct Extra { const char *label, *hint; Page &(*page)(); void (*tick)(); };
+extern const Extra *extra;
+void cheatsOff();                              // everything back to normal
+
+int me();                                      // the player's ped
+int myCar();                                   // 0 when on foot
+bool isMine(int ped);                          // player or bodyguard
+bool loadModel(unsigned hash);                 // waits up to 5 seconds
+int dice(int below);                           // 0 .. below-1
+std::vector<int> nearbyPeds(float radius);     // people who aren't the player or bodyguards or part of a mission
+std::vector<int> nearbyCars(float radius);     // not the player's car, not part of a mission
+float distanceTo(int entity);
+void setWeather(const char *name);             // nullptr: back to normal
+void applyGravity(); void applySlowMotion();
+extern bool chaosMoon, chaosSlow, slowAim;     // CHAOS and the guns borrow these from the World page
+
+struct Who { const char *name, *model; bool pet; };
+extern const Who WHO[40];                      // people and animals to spawn or turn into
+int spawnPerson(const char *model, float side, float ahead);
+void brawl(int ms);                            // people nearby fight each other for a while
+int spawnCar(unsigned model, const std::string &name, bool online);   // 0 when it can't
+std::string carName(unsigned model);
+Vec3 lookDirection();                          // where the camera points
+bool holding(int control);                     // a game button, unless letters are going into the menu
+void fireRocket(const Vec3 &from, const Vec3 &to);
+void meteor();
+std::vector<unsigned> gunsOwned(); void gunsGive(const std::vector<unsigned> &guns);

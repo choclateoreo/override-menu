@@ -1,0 +1,256 @@
+// A pretend GTA: runs the real menu code, presses every button, and records what gets drawn.
+// Usage: test.exe crawl | chaos | slow | fight | tricks | screens <folder>
+#define NOMINMAX
+#include <windows.h>
+#include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <map>
+#include <set>
+#include "../src/features.h"
+#include "../src/natives.h"
+void scriptMain();
+
+static unsigned long long clockMs = 1000, hash_, answer[8], args[32];
+static int argc_, nextEntity = 1000, frames, calls, fails, inCar, stars, gravity, modelPolls;
+static float timeScale = 1, carSpeed = 10, lod; static int tcIndex = -1, tcSets, frameMs = 16; static bool clouds;
+static std::map<int, unsigned> team; static std::map<int, int> fights; static unsigned playerModel = joaat("player_zero"), firstModel = playerModel;
+static bool dead, padControls[400], shooting, noList, frozen, solid = true; static float camYaw, myX = 10, myY = 20, myZ = 30; static int aimed, explosions, rocketsFired;
+static bool keys[256], padMode, padKeys[400], modelsNeverLoad, missionOn, invincible, haveMarker = true;
+static std::set<int> entities;
+static std::set<unsigned long long> seen;
+static std::map<std::string, std::string> ini;
+static std::string textNow, lastToast; static bool isToast;
+static std::vector<std::string> drawn, lastDrawn;
+static struct { int font, r, g, b, a, align; float scale, wrap; } style;
+static void *mainFiber, *scriptFiber;
+static int global_;
+
+unsigned long long nowMs() { return clockMs; }
+bool keyDown(int vk) { return keys[vk]; }
+std::string settingRead(const char *k) { return ini[k]; }
+void settingWrite(const char *k, const std::string &v) { ini[k] = v; }
+bool allowOnlineCars() { global_ = 1; return true; }
+void scriptRegister(HINSTANCE__ *, void (*)()) {}
+void scriptUnregister(HINSTANCE__ *) {}
+unsigned long long *getGlobalPtr(int) { return nullptr; }
+void scriptWait(unsigned long ms) { clockMs += ms ? ms : frameMs; ++frames; lastDrawn.swap(drawn); drawn.clear(); SwitchToFiber(mainFiber); }
+int worldGetAllPeds(int *o, int n) { int c = 0; if (noList) return 0; o[c++] = 1; for (int e = 100; e < 130 && c < n; ++e) o[c++] = e; return c; }
+int worldGetAllVehicles(int *o, int n) { int c = 0; for (int e = 200; e < 230 && c < n; ++e) o[c++] = e; return c; }
+
+void nativeInit(unsigned long long h) { hash_ = h; argc_ = 0; }
+void nativePush64(unsigned long long v) { args[argc_++] = v; }
+static float f(int i) { float v; memcpy(&v, &args[i], 4); return v; }
+static const char *s(int i) { return reinterpret_cast<const char *>(args[i]); }
+template <class T> static void ret(T v) { memcpy(answer, &v, sizeof v); }
+static bool exists(int e) { return e == 1 || (e >= 100 && e < 130) || (e >= 200 && e < 230) || entities.count(e); }
+static bool wide(const char *t) { return strlen(t) > 60; }
+static void need(int e, const char *what) { if (!exists(e)) { ++fails; printf("FAIL %s used a deleted or missing thing (%d)\n", what, e); } }
+
+unsigned long long *nativeCall() {
+    ++calls; seen.insert(hash_); memset(answer, 0, sizeof answer);
+    const int a0 = static_cast<int>(args[0]);
+    char line[512];
+    switch (hash_) {
+    case id::PLAYER_PED_ID: ret(1); break;
+    case id::IS_USING_KEYBOARD_AND_MOUSE: ret(padMode ? 0 : 1); break;
+    case id::IS_DISABLED_CONTROL_PRESSED: ret(padKeys[args[1]] || (a0 == 0 && padControls[args[1]]) ? 1 : 0); break;
+    case id::GET_ASPECT_RATIO: ret(1.7778f); break;
+    case id::GET_FRAME_TIME: ret(0.016f); break;
+    case id::GET_RANDOM_INT_IN_RANGE: { const int lo = a0, hi = static_cast<int>(args[1]); if (hi <= lo) { ++fails; puts("FAIL empty dice"); ret(lo); } else ret(lo + rand() % (hi - lo)); break; }
+    case id::DOES_ENTITY_EXIST: ret(exists(a0) ? 1 : 0); break;
+    case id::IS_MODEL_IN_CDIMAGE: case id::IS_MODEL_A_VEHICLE: case id::IS_WEAPON_VALID: case id::IS_PED_HUMAN: case id::IS_PLAYER_PLAYING: ret(1); break;
+    case id::HAS_MODEL_LOADED: ret(modelsNeverLoad ? 0 : ++modelPolls % 3 == 0); break;
+    case id::CREATE_VEHICLE: case id::CREATE_PED: case id::CREATE_OBJECT: case id::CREATE_RANDOM_PED: entities.insert(++nextEntity); ret(nextEntity); break;
+    case id::DELETE_ENTITY: { int *e = reinterpret_cast<int *>(args[0]); need(*e, "delete"); if (*e < 1000) { ++fails; puts("FAIL deleted something we didn't make"); } entities.erase(*e); if (inCar == *e) inCar = 0; *e = 0; break; }
+    case id::SET_ENTITY_AS_NO_LONGER_NEEDED: case id::SET_PED_AS_NO_LONGER_NEEDED: { int *e = reinterpret_cast<int *>(args[0]); entities.erase(*e); *e = 0; break; }
+    case id::SET_PED_INTO_VEHICLE: need(static_cast<int>(args[1]), "sit"); inCar = static_cast<int>(args[1]); break;
+    case id::IS_PED_IN_ANY_VEHICLE: ret(inCar ? 1 : 0); break;
+    case id::GET_VEHICLE_PED_IS_IN: ret(inCar); break;
+    case id::GET_ENTITY_COORDS: ret(a0 == 1 ? vec(myX, myY, myZ) : vec(10.0f + a0 % 7, 20, 30)); break;
+    case id::SET_ENTITY_COORDS_NO_OFFSET: need(a0, "move"); myX = f(1); myY = f(2); myZ = f(3); break;
+    case id::FREEZE_ENTITY_POSITION: need(a0, "freeze"); if (a0 == 1) frozen = args[1]; break;
+    case id::SET_ENTITY_COLLISION: if (a0 == 1) solid = args[1]; break;
+    case id::GET_GAMEPLAY_CAM_ROT: ret(vec(0, 0, camYaw)); break;
+    case id::IS_PLAYER_FREE_AIMING: ret(aimed ? 1 : 0); break;
+    case id::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT: *reinterpret_cast<int *>(args[1]) = aimed; ret(aimed ? 1 : 0); break;
+    case id::GET_PED_LAST_WEAPON_IMPACT_COORD: *reinterpret_cast<Vec3 *>(args[1]) = vec(500, 600, 40); ret(1); break;
+    case id::IS_PED_SHOOTING: ret(shooting ? 1 : 0); break;
+    case id::ADD_EXPLOSION: ++explosions; break;
+    case id::HAS_WEAPON_ASSET_LOADED: case id::HAS_CLIP_SET_LOADED: case id::IS_VEHICLE_SEAT_FREE: ret(modelsNeverLoad ? 0 : 1); break;
+    case id::SHOOT_SINGLE_BULLET_BETWEEN_COORDS: ++rocketsFired; break;
+    case id::GET_PED_NEARBY_PEDS: { auto *o = reinterpret_cast<unsigned long long *>(args[1]); for (int i = 0; i < 12; ++i) o[i + 1] = 100 + i; ret(12); break; }
+    case id::SET_PLAYER_MODEL: playerModel = static_cast<unsigned>(args[1]); break;
+    case id::IS_PLAYER_DEAD: ret(dead ? 1 : 0); break;
+    // Like the real game: people on the same team ignore an order to fight, and one fight ends after a while.
+    case id::GET_PED_RELATIONSHIP_GROUP_HASH: ret(a0 == 1 ? joaat("PLAYER") : team.count(a0) ? team[a0] : joaat("CIVMALE")); break;
+    case id::SET_PED_RELATIONSHIP_GROUP_HASH: need(a0, "team"); team[a0] = static_cast<unsigned>(args[1]); break;
+    case id::TASK_COMBAT_PED: { need(a0, "fight"); const int t = static_cast<int>(args[1]); need(t, "fight target"); const auto of = [](int e) { return e == 1 ? joaat("PLAYER") : team.count(e) ? team[e] : joaat("CIVMALE"); }; if (of(a0) != of(t)) fights[a0] = t; break; }
+    case id::IS_PED_IN_COMBAT: ret(fights.count(a0) ? 1 : 0); break;
+    case id::CLEAR_PED_TASKS: fights.erase(a0); break;
+    case id::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS: case id::GET_BLIP_INFO_ID_COORD: ret(vec(10, 20, 30)); break;
+    case id::GET_ENTITY_MODEL: ret(a0 == 1 ? playerModel : joaat("adder")); break;
+    case id::GET_ENTITY_MAX_HEALTH: ret(200); break;
+    case id::GET_NUM_VEHICLE_MODS: need(a0, "mods"); ret(4); break;
+    case id::GET_NUM_DLC_VEHICLES: ret(4); break;
+    case id::GET_DLC_VEHICLE_MODEL: ret(a0 == 0 ? joaat("adder") : 5000u + a0); break;
+    case id::GET_DISPLAY_NAME_FROM_VEHICLE_MODEL: ret("NEWCAR"); break;
+    case id::GET_MAKE_NAME_FROM_VEHICLE_MODEL: ret(""); break;
+    case id::GET_FILENAME_FOR_AUDIO_CONVERSATION: ret(*s(0) ? "Brand New Car" : "NULL"); break;
+    case id::IS_WAYPOINT_ACTIVE: ret(haveMarker ? 1 : 0); break;
+    case id::HAS_COLLISION_LOADED_AROUND_ENTITY: ret(1); break;
+    case id::GET_GROUND_Z_FOR_3D_COORD: *reinterpret_cast<float *>(args[3]) = 28; ret(f(2) < 200 ? 1 : 0); break;
+    case id::GET_CLOCK_HOURS: ret(14); break;
+    case id::GET_MISSION_FLAG: ret(missionOn ? 1 : 0); break;
+    case id::GET_PLAYER_WANTED_LEVEL: ret(stars); break;
+    case id::SET_PLAYER_WANTED_LEVEL: stars = static_cast<int>(args[1]); break;
+    case id::CLEAR_PLAYER_WANTED_LEVEL: stars = 0; break;
+    case id::SET_PLAYER_INVINCIBLE: invincible = args[1]; break;
+    case id::SET_TIME_SCALE: timeScale = f(0); break;
+    case id::SET_GRAVITY_LEVEL: gravity = a0; break;
+    case id::SET_VEHICLE_FORWARD_SPEED: need(a0, "speed"); carSpeed = f(1); break;
+    case id::SET_ENTITY_VELOCITY: case id::EXPLODE_VEHICLE: need(a0, "action"); break;
+    case id::GET_ENTITY_SPEED: ret(carSpeed); break;
+    case id::GET_TIMECYCLE_MODIFIER_INDEX: ret(tcIndex); break;
+    case id::SET_TIMECYCLE_MODIFIER: tcIndex = 77; ++tcSets; break;
+    case id::CLEAR_TIMECYCLE_MODIFIER: if (tcIndex != 77) { ++fails; puts("FAIL cleared a filter that isn't ours"); } tcIndex = -1; break;
+    case id::OVERRIDE_LODSCALE_THIS_FRAME: lod = f(0); break;
+    case id::LOAD_CLOUD_HAT: clouds = true; break;
+    case id::UNLOAD_ALL_CLOUD_HATS: clouds = false; break;
+    case id::DRAW_RECT:
+        snprintf(line, sizeof line, "R\t%f\t%f\t%f\t%f\t%d\t%d\t%d\t%d", f(0), f(1), f(2), f(3), (int)args[4], (int)args[5], (int)args[6], (int)args[7]); drawn.push_back(line); break;
+    case id::SET_TEXT_FONT: style.font = a0; break;
+    case id::SET_TEXT_SCALE: style.scale = f(1); break;
+    case id::SET_TEXT_COLOUR: style.r = a0; style.g = (int)args[1]; style.b = (int)args[2]; style.a = (int)args[3]; break;
+    case id::SET_TEXT_CENTRE: style.align = args[0] ? 1 : 0; break;
+    case id::SET_TEXT_RIGHT_JUSTIFY: if (args[0]) style.align = 2; break;
+    case id::SET_TEXT_WRAP: style.wrap = f(1); break;
+    case id::BEGIN_TEXT_COMMAND_THEFEED_POST: isToast = true; break;
+    case id::BEGIN_TEXT_COMMAND_DISPLAY_TEXT: isToast = false; break;
+    case id::ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME: textNow = s(0); if (textNow.size() > 99) { ++fails; printf("FAIL text too long: %s\n", s(0)); } if (isToast) lastToast = textNow; break;
+    case id::END_TEXT_COMMAND_DISPLAY_TEXT:
+        snprintf(line, sizeof line, "T\t%f\t%f\t%f\t%d\t%d\t%d\t%d\t%d\t%d\t%s", style.align == 2 ? style.wrap : f(0), f(1), style.scale, style.font, style.r, style.g, style.b, style.a, style.align, textNow.c_str()); drawn.push_back(line); break;
+    default: break;
+    }
+    return answer;
+}
+
+static void run(int n) { while (n--) SwitchToFiber(scriptFiber); }
+static void tap(int vk, int hold = 2) { keys[vk] = true; run(hold); keys[vk] = false; run(2); }
+static void check(bool ok, const char *what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what); if (!ok) ++fails; }
+static int pressedItems;
+static void go(Page &p, int i) { for (int guard = 0; p.sel != i && guard < 2000; ++guard) tap(VK_DOWN); if (p.sel != i) { ++fails; printf("FAIL can't reach row %d of %s\n", i, p.title.c_str()); } }
+static void to(Page &p, const char *label) { for (int i = 0; i < static_cast<int>(p.items.size()); ++i) if (p.items[i].label == label) return go(p, i); ++fails; printf("FAIL no row %s\n", label); }
+static Page &enter(Page &p, const char *label) { to(p, label); Page *next = p.items[p.sel].link; tap(VK_RETURN); return next ? *next : p; }
+static void pick(Page &p, const char *label, int option) { to(p, label); for (int n = 0; n < 40 && *p.items[p.sel].index != option; ++n) tap(VK_RIGHT); if (p.items[p.sel].applyOnEnter) tap(VK_RETURN); }
+static void home() { while (menuOpen()) tap(VK_BACK); tap(VK_F5); }
+static void crawl(Page &p) {
+    for (int i = 0; i < static_cast<int>(p.items.size()); ++i) {
+        go(p, i);
+        const Item item = p.items[i];
+        if (wide(item.hint.c_str())) { ++fails; printf("FAIL hint too long: %s\n", item.hint.c_str()); }
+        ++pressedItems;
+        if (item.kind == Item::Link) { tap(VK_RETURN); crawl(*item.link); tap(VK_BACK); }
+        else if (item.kind == Item::Toggle) { tap(VK_RETURN); run(20); tap(VK_RETURN); }
+        else if (item.kind == Item::Choice) { for (size_t n = 0; n <= item.options.size(); ++n) { tap(VK_RIGHT); tap(VK_RETURN); run(5); } }
+        else { tap(VK_RETURN); run(item.danger ? 400 : p.items.size() > 60 ? 4 : item.hint.find("spawn") != std::string::npos ? 8 : 140); }
+    }
+}
+static void save(const std::string &path) { std::ofstream o(path, std::ios::binary); for (auto &l : lastDrawn) o << l << "\n"; }
+static void type(const char *t) { for (; *t; ++t) tap(*t >= 'a' ? *t - 32 : *t); }
+
+int main(int argc, char **argv) {
+    const std::string mode = argc > 1 ? argv[1] : "crawl";
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    if (mode == "slow") { modelsNeverLoad = true; ini["GodMode"] = "1"; }
+    mainFiber = ConvertThreadToFiber(nullptr);
+    scriptFiber = CreateFiber(1 << 20, [](void *) { scriptMain(); }, nullptr);
+    run(5);
+    check(lastToast.find("ready") != std::string::npos, "says it's ready");
+    check(!menuOpen() && lastDrawn.empty(), "draws nothing while closed");
+    if (mode == "crawl") {
+        tap(VK_F5); check(menuOpen(), "F5 opens"); tap(VK_F5); check(!menuOpen(), "F5 closes");
+        tap(VK_F5); crawl(mainPage());
+        printf("pressed %d items, %d frames, %d game calls\n", pressedItems, frames, calls);
+        check(pressedItems > 1000, "reached every page");
+        run(600);
+        check(!invincible && timeScale == 1 && gravity == 0, "world is normal after Turn everything off");
+        check(entities.size() <= 1, "nothing left behind except the last car");
+        check(playerModel == firstModel && !frozen && solid, "you are yourself again and not flying");
+        tap(VK_BACK); check(!menuOpen(), "Backspace on the first page closes");
+    } else if (mode == "chaos") {
+        for (int round = 0; round < 12; ++round) {
+            srand(round); inCar = 0;
+            chaosToggle(); size_t most = 0; bool safe = true;
+            while (chaosLeft()) { run(1); most = std::max(most, entities.size()); safe &= invincible || frames < 8; }
+            run(100); if (!invincible) check(false, "no safe landing after chaos");
+            run(500);
+            if (most > 40) check(false, "too many things spawned");
+            if (!entities.empty() || timeScale != 1 || gravity || invincible || stars) check(false, "chaos didn't clean up");
+            if (!safe) check(false, "player could die");
+        }
+        check(true, "12 rounds of chaos");
+        chaosToggle(); run(300); missionOn = true; run(3); check(!chaosLeft() && entities.empty(), "a mission stops chaos");
+        chaosToggle(); check(!chaosLeft(), "no chaos during a mission"); missionOn = false;
+        chaosToggle(); run(200); chaosToggle(); run(2); check(!chaosLeft() && entities.empty(), "pressing again stops it");
+    } else if (mode == "fight") {
+        const auto teams = [] { std::map<unsigned, int> n; for (int e = 100; e < 130; ++e) if (team.count(e)) ++n[team[e]]; return n; };
+        tap(VK_F5); Page &p = enter(mainPage(), "People");
+        pick(p, "Street fight", 1); run(200);
+        check(fights.size() >= 24, "nearly everyone fights"); 
+        bool enemies = true, player = false; for (auto [a, b] : fights) { enemies &= team[a] != team[b]; player |= b == 1; }
+        check(enemies && !player, "they fight the other team, not you");
+        fights.clear(); run(400); check(fights.size() >= 24, "they start again when a fight ends");
+        pick(p, "Street fight", 2); run(200); bool all = !fights.empty(); for (auto [a, b] : fights) all &= b == 1; check(all && fights.size() >= 24, "everyone comes for you");
+        pick(p, "Street fight", 3); run(200); check(fights.size() >= 24, "zombies attack");
+        pick(p, "Street fight", 0); run(100); check(fights.empty() && teams()[joaat("CIVMALE")] == 28, "off means calm, and back on their old team");
+        noList = true; pick(p, "Street fight", 1); run(200); check(fights.size() == 12, "works when the hook gives no list"); noList = false; pick(p, "Street fight", 0); run(60);
+        enter(p, "Gang war"); run(300); int gang = 0; for (auto [a, b] : fights) gang += a >= 1000 && b >= 1000; check(gang == 12, "gangs fight each other");
+        for (int i = 0; i < 9; ++i) enter(p, "Add a bodyguard"); check(entities.size() == 12 + 7, "seven bodyguards at most");
+        to(p, "Remove everyone I added"); tap(VK_RETURN); to(p, "Send bodyguards away"); tap(VK_RETURN); run(20); check(entities.empty(), "everyone I added is gone");
+    } else if (mode == "tricks") {
+        tap(VK_F5); Page &p = enter(mainPage(), "Player");
+        to(p, "Fly through everything"); tap(VK_RETURN); run(3); check(frozen && !solid, "flying starts");
+        padControls[32] = true; run(60); padControls[32] = false; check(myY > 40 && myX > 9 && myX < 11, "flies where you look"); padControls[22] = true; run(60); padControls[22] = false; check(myZ > 45, "Space goes up");
+        tap(VK_RETURN); run(3); check(!frozen && solid, "flying stops cleanly");
+        Page &b = enter(p, "Turn into someone else"); enter(b, "Cat"); check(playerModel == joaat("a_c_cat_01"), "you're a cat");
+        dead = true; run(20); check(playerModel == firstModel, "you turn back if you die"); dead = false;
+        enter(b, "Alien"); missionOn = true; run(20); check(playerModel == firstModel, "a mission turns you back"); enter(b, "Alien"); check(playerModel == firstModel, "can't turn during a mission"); missionOn = false;
+        enter(b, "Cow"); enter(b, "Pig"); enter(b, "Back to myself"); check(playerModel == firstModel, "back to yourself after two changes");
+        home(); Page &w = enter(mainPage(), "Weapons"); pick(w, "Special gun", 1); shooting = true; run(3); shooting = false; check(myX > 480, "teleport gun"); run(20);
+        pick(w, "Special gun", 5); shooting = true; run(600); shooting = false; check(entities.size() > 5 && entities.size() <= 14, "cow gun has a limit"); pick(w, "Special gun", 0);
+        aimed = 210; to(w, "Slow motion when aiming"); tap(VK_RETURN); run(5); check(timeScale < 0.5f, "slow when aiming"); aimed = 0; run(5); check(timeScale == 1, "normal after aiming");
+        home(); Page &c = enter(mainPage(), "Cars"); inCar = 200; Page &t = enter(c, "Tricks"); to(t, "Car rockets"); tap(VK_RETURN); padControls[47] = true; run(30); padControls[47] = false; check(rocketsFired == 2, "one press, two rockets"); tap(VK_BACK);
+        Page &sv = enter(c, "My saved cars"); enter(sv, "Save the car I'm in"); check(!ini["Car1"].empty() && sv.items[1].label == "Brand New Car", "car saved"); inCar = 0; tap(VK_DOWN); tap(VK_RETURN, 20); check(inCar >= 1000, "saved car spawns");
+        ini["Car2"] = "junk"; tap(VK_BACK); enter(c, "My saved cars"); enter(sv, "junk"); check(lastToast.find("damaged") != std::string::npos, "a damaged saved car is refused");
+        home(); Page &tp = enter(mainPage(), "Teleport"); myX = 77; Page &sp = enter(tp, "My spots"); enter(sp, "Save where I am as spot"); check(ini["Spot1"].substr(0, 4) == "77.0", "spot saved"); myX = 5; enter(sp, "Go to spot 1"); run(20); check(myX == 77, "back to the spot"); tap(VK_BACK); enter(tp, "Go back"); run(20); check(myX == 5, "Go back works");
+        home(); Page &wo = enter(mainPage(), "World"); Page &di = enter(wo, "Disasters"); const int before = rocketsFired; to(di, "Meteor shower"); tap(VK_RETURN); run(300); check(rocketsFired > before + 3, "meteors fall"); to(di, "Black hole"); tap(VK_RETURN); run(60);
+        home(); Page &se = enter(mainPage(), "Search everything"); type("ramp"); check(se.items.size() >= 3, "search finds ramps"); tap(VK_RETURN, 12); check(!entities.empty(), "and uses them");
+        home(); enter(mainPage(), "Turn everything off"); run(30); const int quiet = rocketsFired; run(200); check(rocketsFired == quiet && entities.size() <= 1, "everything really stops");
+    } else if (mode == "slow") {
+        check(invincible, "god mode remembered from last time");
+        tap(VK_F5); enter(mainPage(), "Cars"); enter(carPage(), "Search"); type("zentorno");
+        const auto before = clockMs; tap(VK_RETURN, 400); check(clockMs - before < 9000 && lastToast.find("isn't in your game") != std::string::npos, "gives up on a car that never loads");
+        check(entities.empty(), "no half-made car");
+        for (int i = 0; i < 9; ++i) tap(VK_BACK); check(menuOpen(), "Backspace clears the search, then goes back");
+        haveMarker = false; while (menuOpen()) tap(VK_BACK); tap(VK_F5); enter(mainPage(), "Teleport"); tap(VK_RETURN); check(lastToast.find("marker") != std::string::npos, "says there's no map marker");
+        while (menuOpen()) tap(VK_BACK);
+        padMode = true; padKeys[206] = padKeys[190] = true; run(2); padKeys[206] = padKeys[190] = false; run(2); check(menuOpen(), "controller opens it");
+        const int was = mainPage().sel; padKeys[187] = true; run(2); padKeys[187] = false; run(2); check(mainPage().sel == was + 1, "D-pad moves"); padKeys[202] = true; run(2); padKeys[202] = false; run(2); check(!menuOpen(), "B closes");
+#if __has_include("extra_test.h")
+#include "extra_test.h"
+#endif
+    } else {
+        const std::string dir = argv[2]; ini["GodMode"] = "1";
+        tap(VK_F5); run(20); save(dir + "/main.txt");
+        Page &pl = enter(mainPage(), "Player"); run(20); save(dir + "/player.txt"); tap(VK_BACK);
+        Page &pe = enter(mainPage(), "People"); pick(pe, "Everyone nearby", 3); run(20); save(dir + "/people.txt"); tap(VK_BACK);
+        Page &c = enter(mainPage(), "Cars"); enter(c, "Tricks"); run(20); save(dir + "/tricks.txt"); tap(VK_BACK); enter(c, "Paint and plate"); run(20); save(dir + "/paint.txt"); tap(VK_BACK); tap(VK_BACK);
+        Page &w = enter(mainPage(), "Weapons"); pick(w, "Special gun", 8); run(20); save(dir + "/guns.txt"); tap(VK_BACK);
+        enter(mainPage(), "World"); run(20); save(dir + "/world.txt"); tap(VK_BACK); enter(mainPage(), "Search everything"); type("car"); run(20); save(dir + "/search.txt");
+        while (menuOpen()) tap(VK_BACK);
+        chaosToggle(); run(90); tap(VK_F5); to(mainPage(), "STOP THE CHAOS"); run(10); save(dir + "/chaos.txt"); (void)pl;
+    }
+    printf("%s: %d failed\n", mode.c_str(), fails);
+    return fails ? 1 : 0;
+}
