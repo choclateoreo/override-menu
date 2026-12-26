@@ -1,5 +1,5 @@
 // A pretend GTA: runs the real menu code, presses every button, and records what gets drawn.
-// Usage: test.exe crawl | chaos | slow | switch | real | fight | tricks | screens <folder>
+// Usage: test.exe crawl | chaos | slow | switch | real | fight | tricks | six | screens <folder>
 #define NOMINMAX
 #include <windows.h>
 #include <cstdio>
@@ -29,7 +29,7 @@ static struct { int font, r, g, b, a, align; float scale, wrap; } style;
 static Vec3 carVel; static bool hitNow, corpse; static float carShift, engine_ = 1000; static std::vector<Vec3> dentsAt; static int dentsFrame, dentFrame, thrown, doorsOff, glass, talk, lastSaid; static std::map<std::string, int> acts, said;
 static std::set<std::string> voices; static std::map<int, unsigned long long> talkUntil; static int heard, silent, fightsWithMe;
 static int stareLines() { int n = 0; for (const auto &[w, c] : said) if (w != "CHAT_STATE" && w != "GENERIC_HI") n += c; return n; }
-static std::set<unsigned> owned; static unsigned inHand = joaat("weapon_unarmed"); static float stickX, stickY; static int cop, outfit, attached, cash_ = 5000, blur; static bool canSee = true, helmet, atPump; static std::set<int> taken; static std::string clipset;
+static std::set<unsigned> owned; static unsigned inHand = joaat("weapon_unarmed"); static float stickX, stickY; static int cop, outfit, attached, cash_ = 5000, blur; static bool canSee = true, helmet, atPump, noPictures, parked; static int clerk_, carClass, alarms, lockState, engineOn = 1; static std::set<int> taken; static std::string clipset;
 static void *mainFiber, *scriptFiber;
 static int global_;
 
@@ -80,7 +80,11 @@ unsigned long long *nativeCall() {
     case id::SET_PED_INTO_VEHICLE: need(static_cast<int>(args[1]), "sit"); inCar = static_cast<int>(args[1]); break;
     case id::IS_PED_IN_ANY_VEHICLE: ret(a0 == 1 && inCar ? 1 : 0); break;
     case id::GET_VEHICLE_PED_IS_IN: ret(inCar); break;
-    case id::GET_ENTITY_COORDS: if (atPump && a0 == inCar) { ret(vec(49.4f, 2778.8f, 58)); break; } ret(a0 == 1 ? vec(myX, myY, myZ) : vec(10.0f + a0 % 7 + (a0 == inCar ? carShift : 0), 20, 30)); break;
+    case id::GET_AMMO_IN_CLIP: *reinterpret_cast<int *>(args[2]) = 20; ret(1); break;
+    case id::GET_ENTITY_HEALTH: ret(180); break;
+    case id::GET_PLAYER_SPRINT_TIME_REMAINING: ret(12.0f); break;
+    case id::GET_PED_ARMOUR: ret(60); break;
+    case id::GET_ENTITY_COORDS: if (clerk_ && a0 == clerk_) { ret(vec(24.1f, -1345.6f, 29.5f)); break; } if (atPump && a0 == inCar) { ret(vec(49.4f, 2778.8f, 58)); break; } ret(a0 == 1 ? vec(myX, myY, myZ) : vec(10.0f + a0 % 7 + (a0 == inCar ? carShift : 0), 20, 30)); break;
     case id::SET_ENTITY_COORDS_NO_OFFSET: need(a0, "move"); myX = f(1); myY = f(2); myZ = f(3); break;
     case id::FREEZE_ENTITY_POSITION: need(a0, "freeze"); if (a0 == 1) frozen = args[1]; break;
     case id::SET_ENTITY_COLLISION: if (a0 == 1) solid = args[1]; break;
@@ -139,7 +143,13 @@ unsigned long long *nativeCall() {
     case id::SET_PED_MOVEMENT_CLIPSET: if (a0 == 1) clipset = s(1); break;
     case id::RESET_PED_MOVEMENT_CLIPSET: if (a0 == 1) clipset.clear(); break;
     case id::GET_SAFE_COORD_FOR_PED: *reinterpret_cast<Vec3 *>(args[4]) = vec(f(0), f(1), f(2)); ret(1); break;
-    case id::GET_PED_IN_VEHICLE_SEAT: ret(101); break;
+    case id::GET_PED_IN_VEHICLE_SEAT: ret(parked ? 0 : 101); break;
+    case id::GET_VEHICLE_CLASS_FROM_NAME: ret(carClass); break;
+    case id::START_VEHICLE_ALARM: need(a0, "alarm"); ++alarms; break;
+    case id::SET_VEHICLE_DOORS_LOCKED: need(a0, "lock"); lockState = static_cast<int>(args[1]); break;
+    case id::SET_VEHICLE_ENGINE_ON: engineOn = args[1] ? 1 : 0; break;
+    case id::TASK_ENTER_VEHICLE: need(static_cast<int>(args[1]), "get in"); if (a0 == 1) inCar = static_cast<int>(args[1]); break;
+    case id::GET_SCREEN_COORD_FROM_WORLD_COORD: *reinterpret_cast<float *>(args[3]) = 0.45f; *reinterpret_cast<float *>(args[4]) = 0.55f; ret(1); break;
     case id::TASK_START_SCENARIO_IN_PLACE: need(a0, "scenario"); if (a0 != 1) ++acts[s(1)]; break;
     case id::TASK_CHAT_TO_PED: need(a0, "chat"); need(static_cast<int>(args[1]), "chat with"); ++acts["chat"]; break;
     case id::TASK_HANDS_UP: need(a0, "hands"); ++acts["hands up"]; break;
@@ -155,7 +165,7 @@ unsigned long long *nativeCall() {
     case id::GET_PED_NEARBY_VEHICLES: { auto *o = reinterpret_cast<unsigned long long *>(args[1]); for (int i = 0; i < 16; ++i) o[i + 1] = 200 + i; ret(16); break; }
     case id::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS: if (a0 >= 200 && a0 < 230) { ret(vec(10.0f + a0 % 7 + (a0 == inCar ? carShift : 0) + f(1), 20 + f(2), 30 + f(3))); break; } ret(vec(10, 20, 30)); break;
     case id::GET_BLIP_INFO_ID_COORD: ret(vec(10, 20, 30)); break;
-    case id::GET_ENTITY_MODEL: ret(a0 == 1 ? playerModel : joaat("adder")); break;
+    case id::GET_ENTITY_MODEL: ret(a0 == 1 ? playerModel : clerk_ && a0 == clerk_ ? joaat("mp_m_shopkeep_01") : joaat("adder")); break;
     case id::GET_ENTITY_MAX_HEALTH: ret(200); break;
     case id::GET_NUM_VEHICLE_MODS: need(a0, "mods"); ret(4); break;
     case id::GET_NUM_DLC_VEHICLES: ret(4); break;
@@ -185,6 +195,9 @@ unsigned long long *nativeCall() {
     case id::UNLOAD_ALL_CLOUD_HATS: clouds = false; break;
     case id::DRAW_RECT:
         snprintf(line, sizeof line, "R\t%f\t%f\t%f\t%f\t%d\t%d\t%d\t%d", f(0), f(1), f(2), f(3), (int)args[4], (int)args[5], (int)args[6], (int)args[7]); drawn.push_back(line); break;
+    case id::HAS_STREAMED_TEXTURE_DICT_LOADED: ret(noPictures ? 0 : 1); break;
+    case id::DRAW_SPRITE:
+        snprintf(line, sizeof line, "S\t%f\t%f\t%f\t%f\t%s\t%d", f(2), f(3), f(4), f(5), s(1), (int)args[10]); drawn.push_back(line); break;
     case id::SET_TEXT_FONT: style.font = a0; break;
     case id::SET_TEXT_SCALE: style.scale = f(1); break;
     case id::SET_TEXT_COLOUR: style.r = a0; style.g = (int)args[1]; style.b = (int)args[2]; style.a = (int)args[3]; break;
@@ -313,6 +326,7 @@ int main(int argc, char **argv) {
         const auto count = [](char kind) { int n = 0; for (const auto &l : lastDrawn) n += l[0] == kind; return n; };
         const auto shows = [](const char *t) { return std::any_of(lastDrawn.begin(), lastDrawn.end(), [&](const std::string &l) { return l[0] == 'T' && l.find(t) != std::string::npos; }); };
         const auto wheel_ = [&](float x, float y, int extra_ = 0) { padControls[37] = true; run(2); for (; extra_ > 0; --extra_) tap('E'); stickX = x; stickY = y; run(6); stickX = stickY = 0; run(1); };
+        const auto exact = [](const std::string &t) { return std::any_of(lastDrawn.begin(), lastDrawn.end(), [&](const std::string &l) { return l[0] == 'T' && l.substr(l.rfind('\t') + 1) == t; }); };
         const auto drop = [] { padControls[37] = false; run(3); };
         const auto mode_ = [] { tap(VK_F5); enter(enter(mainPage(), "GTA 6 mode"), "GTA 6 mode"); while (menuOpen()) tap(VK_BACK); };
         owned = {PISTOL, joaat("weapon_pistol50"), joaat("weapon_appistol"), joaat("weapon_carbinerifle"), joaat("weapon_smg"), RPG, joaat("weapon_knife"), joaat("weapon_grenade")};
@@ -320,12 +334,14 @@ int main(int argc, char **argv) {
         mode_(); check(ini["Six"] == "1", "one switch turns it on"); run(60); const auto idle = cost(300); printf("COST normal %.1f calls a frame, with it on %.1f, most %d\n", before.second, idle.second, idle.first);
         check(blocked.count(37) && lastDrawn.empty(), "on: our wheel replaces it, and nothing is drawn yet");
         wheel_(0, 0); check(shows("WEAPONS") && shows("ITEMS") && !shows("VEHICLE") && blur == 1, "holding Tab opens the wheel"); printf("COST wheel: %d rectangles, %d texts\n", count('R'), count('T')); check(count('R') < 260, "and it stays light");
-        stickX = 1; run(6); stickX = 0; drop(); check(inHand != FIST_ && blur == 0, "pointing right and letting go takes that gun"); wheel_(0, -1); drop(); check(inHand == FIST_, "up is empty hands");
+        const auto pictured = [](const char *n) { return std::any_of(lastDrawn.begin(), lastDrawn.end(), [&](const std::string &l) { return l[0] == 'S' && l.find(n) != std::string::npos; }); };
+        check(pictured("weapon_unarmed") && pictured("weapon_knife") && pictured("weapon_thrown_grenade") && count('S') == 7, "every gun on the wheel has its picture"); noPictures = true; run(2); check(!count('S') && shows("KNIFE"), "and its name while they load"); noPictures = false; run(2);
+        stickY = -1; run(6); stickY = 0; drop(); check(inHand != FIST_ && blur == 0, "pointing up and letting go takes that gun"); wheel_(1, 0); check(exact("UNARMED") && exact("SIDEARM"), "the middle says what it is"); drop(); check(inHand == FIST_, "right is empty hands");
         std::set<unsigned> scrolled; for (int i = 0; i < 7; ++i) { padControls[14] = true; run(2); padControls[14] = false; run(2); scrolled.insert(inHand); } check(scrolled.size() == 7, "the scroll wheel goes through 6 guns and empty hands, not all 8");
-        inHand = FIST_; wheel_(-0.7f, -0.7f); check(shows("Stand at your car"), "the trunk needs your car"); drop(); check(!menuOpen(), "so it stays shut");
-        const Vec3 car_ = vec(10.0f + 203 % 7, 20 - 2.8f, 30); myX = car_.x; myY = car_.y; run(3); wheel_(-0.7f, -0.7f); drop(); check(menuOpen() && lastDrawn.size() > 3, "at the trunk it opens"); tap(VK_RETURN); check(inHand != FIST_, "and you can swap a gun"); while (menuOpen()) tap(VK_BACK);
+        inHand = FIST_; wheel_(0.7f, 0.7f); check(shows("Stand at your car"), "the trunk needs your car"); drop(); check(!menuOpen(), "so it stays shut");
+        const Vec3 car_ = vec(10.0f + 203 % 7, 20 - 2.8f, 30); myX = car_.x; myY = car_.y; run(3); wheel_(0.7f, 0.7f); drop(); check(menuOpen() && lastDrawn.size() > 3, "at the trunk it opens"); tap(VK_RETURN); check(inHand != FIST_, "and you can swap a gun"); while (menuOpen()) tap(VK_BACK);
         inHand = RPG; run(40); { std::set<unsigned> now_; for (int i = 0; i < 7; ++i) { padControls[14] = true; run(2); padControls[14] = false; run(2); now_.insert(inHand); } check(now_.count(RPG) && now_.size() == 7, "a gun you pick up takes a slot"); }
-        inHand = FIST_; wheel_(0, -1, 1); check(shows("Painkillers") && shows("x3"), "E goes to items"); drop(); wheel_(0, -1, 1); check(shows("x2"), "using one uses it up"); drop();
+        inHand = FIST_; wheel_(0, -1, 1); check(exact("PAINKILLERS") && exact("3"), "E goes to items"); drop(); wheel_(0, -1, 1); check(exact("2"), "using one uses it up"); drop(); wheel_(0, 0); tap('1'); check(exact("1"), "1 uses painkillers without picking them"); drop();
         wheel_(-0.7f, 0.7f, 1); drop(); check(helmet, "the helmet goes on"); helmet = false;
         myX = 10; myY = 20; camYaw = -90; canSee = false; said.clear(); acts.clear(); padControls[25] = true; run(20); check(shows("Greet") && shows("Antagonize") && shows("Question") && shows("Grab"), "aiming with empty hands offers things to say"); check(blocked.count(24) && blocked.count(23), "and those buttons don't also punch or steal a car");
         tap('E'); run(110); check(said["GENERIC_HI"] >= 2, "you greet, they answer"); tap('R'); run(130); check(shows("Defuse"), "after an insult you can defuse it"); fightsWithMe = 0; acts.clear();
@@ -341,8 +357,24 @@ int main(int argc, char **argv) {
         cop = 0; canSee = true; stars = 1; run(5); check(!stars, "a new witness"); missionOn = true; run(5); stars = 2; run(20); check(stars == 2 && !blocked.count(37) && taken.empty(), "missions get the normal game"); stars = 0; missionOn = false; run(5);
         // Crouch and fuel
         padControls[36] = true; run(3); padControls[36] = false; run(3); check(clipset == "move_ped_crouched", "Ctrl crouches"); padControls[36] = true; run(3); padControls[36] = false; run(3); check(clipset.empty(), "and stands up again");
-        inCar = 200; carSpeed = 40; const auto drive = cost(300); printf("COST driving with it on %.1f, most %d\n", drive.second, drive.first); wheel_(0, 0); check(shows("VEHICLE") && shows("Headlights"), "in a car the wheel has the car"); drop();
+        inCar = 200; carSpeed = 40; const auto drive = cost(300); printf("COST driving with it on %.1f, most %d\n", drive.second, drive.first); wheel_(0.7f, -0.7f); check(exact("VEHICLE") && exact("HEADLIGHTS"), "in a car the wheel has the car"); drop();
         run(60 * 60 * 60); check(lastToast.find("fuel") != std::string::npos, "a tank runs out in the end"); cash_ = 5000; carSpeed = 0; myX = 49.4f; carShift = 49.4f - 10 - 200 % 7; run(5); check(!shows("fill up"), "no pump here"); atPump = true; run(5); check(shows("Hold E to fill up"), "a gas station offers fuel"); keys['E'] = true; run(400); keys['E'] = false; run(5); check(cash_ < 4950 && cash_ > 4900 && lastToast.find("Fuel: $") != std::string::npos, "filling up costs about $80"); atPump = false; carShift = 0; inCar = 0; myX = 10;
+        // Locked cars. Car 211 is the only one at x 11, so its door is at 9.65.
+        const auto turn = [&](bool find) { bool got = false; for (int i = 0; i < 700 && !inCar && shows("sweet spot"); ++i) { if (find && !got) stickX = 0.06f; run(1); got = got || std::any_of(lastDrawn.begin(), lastDrawn.end(), [](const std::string &l) { return l[0] == 'R' && l.find("\t0.014000\t") != std::string::npos && l.find("\t255\t92\t158\t") != std::string::npos; }); if (got || !find) stickX = 0; } stickX = 0; };
+        parked = true; canSee = false; cop = 0; stars = 0; carSpeed = 0; myX = 9; myY = 20.2f; myZ = 30; run(30); check(shows("Pick the lock") && shows("Smash the window") && blocked.count(23), "a locked parked car gives you a choice, and Enter waits");
+        { alarms = 0; tap('F'); check(shows("sweet spot"), "picking starts"); srand(5); turn(true); check(inCar && lockState == 1 && !alarms, "finding the sweet spot gets you in quietly"); run(5); check(!engineOn && shows("hot-wire"), "but it won't start yet");
+          keys['A'] = true; run(200); check(!engineOn, "one hand isn't enough"); keys['D'] = true; run(140); keys['A'] = keys['D'] = false; check(engineOn && !shows("hot-wire"), "both together start it"); const int mine_ = inCar; inCar = 0; run(30); run(30); inCar = mine_; run(3); check(!shows("hot-wire"), "and it's yours after that"); inCar = 0; }
+        run(30); check(shows("Pick the lock"), "the next car is locked too"); alarms = 0; tap('F'); turn(false); run(5); check(alarms == 1 && !inCar && stars == 1, "taking too long sets off the alarm, and that needs no witness"); stars = 0; run(40);
+        run(30); alarms = 0; tap('G'); check(inCar && lockState == 7, "smashing gets you straight in"); run(5); check(shows("hot-wire"), "you still have to hot-wire it"); inCar = 0; stars = 0; run(40);
+        carClass = 7; run(30); check(shows("Clone the key") && !shows("Smash"), "a supercar needs its key cloned"); tap('F'); turn(true); run(5); check(inCar && !shows("hot-wire"), "and then it just starts"); inCar = 0; carClass = 0;
+        parked = false; run(30); check(!shows("Pick the lock") && !blocked.count(23), "a car with someone in it works like always"); myX = 10; myY = 20; stars = 0; run(40);
+        // Stores
+        clerk_ = 110; myX = 26; myY = -1345.6f; myZ = 29.5f; inHand = PISTOL; run(40); check(!shows("PANIC"), "just walking in does nothing"); aimed = 110; run(30); check(shows("PANIC BUTTON") && shows("Shout at them"), "aiming at the clerk starts it");
+        for (int i = 0; i < 11 && !stars; ++i) { run(170); tap('G'); } check(!stars && lastToast.find("safe out back") != std::string::npos, "shouting keeps them off the button, and the bag gets filled");
+        aimed = 0; inHand = FIST_; myX = 28.2f; myY = -1339.1f; run(30); check(shows("Crack the safe"), "the safe is out back"); cash_ = 1000; tap('E'); check(shows("Number 1 of 3"), "three numbers");
+        for (int n = 0; n < 3; ++n) { bool got = false; for (int i = 0; i < 900 && shows(("Number " + std::to_string(n + 1)).c_str()); ++i) { if (!got) stickX = 0.06f; run(1); got = got || std::any_of(lastDrawn.begin(), lastDrawn.end(), [](const std::string &l) { return l[0] == 'R' && l.find("\t0.014000\t") != std::string::npos && l.find("\t255\t92\t158\t") != std::string::npos; }); if (got) stickX = 0; } }
+        check(cash_ >= 1625 && cash_ <= 2875, "a quiet safe pays a bonus"); run(40); check(!shows("Crack the safe"), "and stays empty for a while");
+        myX = 300; run(40); myX = 26; myY = -1345.6f; run(40); inHand = PISTOL; aimed = 110; stars = 0; run(620); check(stars == 2 && lastToast.find("panic button") != std::string::npos, "saying nothing gets you the police"); stars = 0; aimed = 0; run(5); stars = 1; canSee = true; run(5); check(stars == 1, "the store's own stars aren't taken away"); stars = 0; canSee = false; clerk_ = 0; inHand = FIST_; myX = 10; myY = 20; myZ = 30; run(40);
         padMode = true; inCar = 200; run(3); padControls[37] = true; run(5); check(!shows("VEHICLE"), "controller: LB still aims in a car"); padControls[37] = false; padControls[85] = true; stickY = -1; run(3); stickY = 0; run(3); check(shows("VEHICLE"), "D-pad left and stick up opens it"); padControls[85] = false; run(3); padMode = false; inCar = 0;
         wheel_(0, 0); mode_(); check(true, "off while the wheel is open"); drop(); run(5); check(blur == 0 && taken.empty() && !blocked.count(37), "off puts everything back"); run(5);
         mode_(); tap(VK_F5); enter(mainPage(), "Turn everything off"); while (menuOpen()) tap(VK_BACK); check(ini["Six"] == "0" && ini["SixWheel"] != "0", "Turn everything off turns it off, and it still works next time"); mode_(); wheel_(0, 0); check(shows("WEAPONS"), "it does"); drop(); mode_();
@@ -404,7 +436,8 @@ int main(int argc, char **argv) {
         while (menuOpen()) tap(VK_BACK);
         owned = {joaat("weapon_pistol"), joaat("weapon_revolver_mk2"), joaat("weapon_carbinerifle_mk2"), joaat("weapon_pumpshotgun"), joaat("weapon_bat"), joaat("weapon_grenade"), joaat("weapon_smg")};
         tap(VK_F5); enter(mainPage(), "GTA 6 mode"); tap(VK_RETURN); run(20); save(dir + "/six.txt"); while (menuOpen()) tap(VK_BACK); run(30);
-        stars = 3; cop = 104; padControls[37] = true; run(400); stickX = 0.7f; stickY = -0.7f; run(8); stickX = stickY = 0; run(2); save(dir + "/six_wheel.txt"); tap('E'); stickX = 1; run(8); stickX = 0; run(2); save(dir + "/six_items.txt"); padControls[37] = false; run(4);
+        stars = 3; cop = 104; padControls[37] = true; run(400); stickX = 0.7f; stickY = -0.7f; run(8); stickX = stickY = 0; run(2); save(dir + "/six_wheel.txt"); tap('E'); stickX = 1; run(8); stickX = 0; run(2); save(dir + "/six_items.txt"); padControls[37] = false; run(4); inCar = 200; run(3); padControls[37] = true; run(4); stickX = -0.7f; stickY = 0.7f; run(8); stickX = stickY = 0; run(2); save(dir + "/six_car.txt"); padControls[37] = false; run(4); inCar = 0;
+        stars = 0; cop = 0; run(3); parked = true; carSpeed = 0; myX = 9; myY = 20.2f; run(40); tap('F'); stickX = 0.06f; run(12); stickX = 0; save(dir + "/six_lock.txt"); parked = false; run(700); myX = 10; myY = 20; alarms = 0; inHand = joaat("weapon_pistol"); clerk_ = 110; myX = 26; myY = -1345.6f; myZ = 29.5f; run(40); aimed = 110; run(300); save(dir + "/six_store.txt"); aimed = 0; clerk_ = 0; myX = 10; myY = 20; myZ = 30; run(40);
         inHand = joaat("weapon_unarmed"); cop = 0; camYaw = -90; padControls[25] = true; run(30); save(dir + "/six_talk.txt"); padControls[25] = false; stars = 0; run(3); tap(VK_F5); enter(enter(mainPage(), "GTA 6 mode"), "GTA 6 mode"); while (menuOpen()) tap(VK_BACK);
         chaosToggle(); run(90); tap(VK_F5); to(mainPage(), "STOP THE CHAOS"); run(10); save(dir + "/chaos.txt"); (void)pl;
     }

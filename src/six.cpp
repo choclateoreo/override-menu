@@ -3,32 +3,22 @@
 #include "data.h"
 #include "features.h"
 #include "natives.h"
+#include "six.h"
+#include "six_art.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <map>
 #include <string_view>
 
-static bool six, wheelOn = true, peopleOn = true, policeOn = true, crouchOn = true, fuelOn = true;
-struct Tint { int r, g, b; };
-static constexpr Tint PINK{255, 92, 158}, WHITE{240, 240, 245}, GREY{120, 124, 134}, DARK{16, 14, 24};
+static bool six, wheelOn = true, peopleOn = true, policeOn = true, crouchOn = true, fuelOn = true, carsOn = true, storesOn = true;
 
-static bool onPad() { return !g::IS_USING_KEYBOARD_AND_MOUSE(0); }
-static bool held(int control) { return g::IS_DISABLED_CONTROL_PRESSED(0, control) || g::IS_CONTROL_PRESSED(0, control); }
-static void block(std::initializer_list<int> controls) { for (int c : controls) g::DISABLE_CONTROL_ACTION(0, c, true); }
-static float squash() { const float a = g::GET_ASPECT_RATIO(false); return a > 0.5f ? 1 / a : 0.5625f; }     // one height, as a width
-struct Press { bool down = false; bool hit(bool now) { const bool first = now && !down; down = now; return first; } };
+bool onPad() { return !g::IS_USING_KEYBOARD_AND_MOUSE(0); }
+bool held(int control) { return g::IS_DISABLED_CONTROL_PRESSED(0, control) || g::IS_CONTROL_PRESSED(0, control); }
+void block(std::initializer_list<int> controls) { for (int c : controls) g::DISABLE_CONTROL_ACTION(0, c, true); }
+float squash() { const float a = g::GET_ASPECT_RATIO(false); return a > 0.5f ? 1 / a : 0.5625f; }
 
-// The game only gives us rectangles, so the round corners are a few thin ones.
-static void card(float x, float y, float w, float h, Tint c, int a) {
-    static constexpr int STEPS = 6;
-    const float wide = squash(), r = 0.02f, thin = r / STEPS;
-    g::DRAW_RECT(x, y, w * wide, h - 2 * r, c.r, c.g, c.b, a, false);
-    for (int i = 0; i < STEPS; ++i) {
-        const float up = (i + 0.5f) * thin, in = r - std::sqrt(r * r - up * up), dy = h / 2 - r + up;
-        for (float side : {-dy, dy}) g::DRAW_RECT(x, y + side, (w - 2 * in) * wide, thin, c.r, c.g, c.b, a, false);
-    }
-}
+// The game only gives us rectangles, so a star is a stack of them.
 static void star(float x, float y, float r, Tint c, int a) {
     static constexpr int ROWS = 11;
     static const auto SPANS = [] {              // where each row of a five-pointed star starts and ends, worked out once
@@ -50,8 +40,29 @@ static void star(float x, float y, float r, Tint c, int a) {
 }
 
 // ---- Guns: what's on you, and what's in the trunk. Nothing is ever taken away, it just isn't on the wheel.
+// The game's own weapon pictures, by the names its scripts use. Newer guns have none, so they get the closest shape.
+static constexpr const char *ICONS = "mpkillquota";
+static constexpr struct { const char *gun, *icon; } ICON[] = {
+    {"advancedrifle", "rifle_advanced"}, {"appistol", "pistol_ap"}, {"assaultrifle", "rifle_assault"}, {"assaultshotgun", "shotgun_assault"},
+    {"assaultsmg", "smg_assault"}, {"battleaxe", "battle_axe"}, {"battlerifle", "heavy_rifle"}, {"bullpupshotgun", "shotgun_bullpup"}, {"bzgas", "thrown_bz_gas"},
+    {"candycane", "nightstick"}, {"carbinerifle", "rifle_carbine"}, {"ceramicpistol", "snspistol"}, {"combatmg", "lmg_combat"}, {"combatpistol", "pistol_combat"},
+    {"combatshotgun", "shotgun_assault"}, {"emplauncher", "compact_grenade_launcher"}, {"compactlauncher", "compact_grenade_launcher"}, {"doubleaction", "revolver"},
+    {"strickler", "smg_assault"}, {"fertilizercan", "jerry_can"}, {"flaregun", "flare_gun"}, {"fireextinguisher", "thrown_bz_gas"}, {"acidpackage", "thrown_bz_gas"}, {"grenade", "thrown_grenade"}, {"grenadelauncher", "heavy_grenade_launcher"},
+    {"hazardcan", "jerry_can"}, {"heavyrifle", "heavy_rifle"}, {"heavysniper", "sniper_heavy"}, {"petrolcan", "jerry_can"}, {"mg", "lmg"}, {"microsmg", "smg_micro"},
+    {"militaryrifle", "rifle_advanced"}, {"minismg", "mini_smg"}, {"minigun", "heavy_minigun"}, {"navyrevolver", "revolver"}, {"gadgetpistol", "marksmanpistol"},
+    {"pistol50", "pistol_50"}, {"poolcue", "pool_cue"}, {"precisionrifle", "sniper"}, {"proxmine", "proximine"}, {"pumpshotgun", "shotgun_pump"},
+    {"railgunxm3", "railgun"}, {"rpg", "heavy_rpg"}, {"sawnoffshotgun", "shotgun_sawnoff"}, {"tacticalrifle", "rifle_carbine"}, {"sniperrifle", "sniper"},
+    {"snowlauncher", "compact_grenade_launcher"}, {"stickybomb", "thrown_sticky"}, {"stone_hatchet", "hatchet"}, {"autoshotgun", "automatic_shotgun"},
+    {"tecpistol", "machinepistol"}, {"smokegrenade", "thrown_bz_gas"}, {"stunrod", "nightstick"}, {"raycarbine", "programmable_ar"}, {"raypistol", "stungun"},
+    {"rayminigun", "heavy_minigun"}, {"pistolxm3", "pistol"}};
+static std::string iconFor(std::string_view model) {
+    model.remove_prefix(std::min(model.size(), std::string_view("weapon_").size()));
+    if (model.ends_with("_mk2")) model.remove_suffix(4);
+    for (const auto &i : ICON) if (model == i.gun) return std::string("weapon_") + i.icon;
+    return "weapon_" + std::string(model);
+}
 enum Group { Side, Long, Melee, Thrown };
-struct Mine { unsigned hash; const char *name; Group group; };
+struct Mine { unsigned hash; const char *name; Group group; std::string icon; };
 static const std::vector<Mine> &allGuns() {
     static const std::vector<Mine> all = [] {
         static constexpr const char *SIDE[] = {"pistol", "revolver", "weapon_doubleaction", "weapon_stungun", "weapon_flaregun"};
@@ -62,7 +73,7 @@ static const std::vector<Mine> &allGuns() {
         for (const Gun &gun : GUNS) {
             const std::string_view n = gun.model;
             const Group group = n == "weapon_grenadelauncher" ? Long : any(n, SIDE) ? Side : any(n, MELEE) ? Melee : any(n, THROWN) ? Thrown : Long;
-            made.push_back({joaat(gun.model), gun.name, group});
+            made.push_back({joaat(gun.model), gun.name, group, iconFor(gun.model)});
         }
         return made;
     }();
@@ -133,7 +144,7 @@ static int left_[ITEMS];
 static std::map<int, float> tanks;             // fuel in each car, 0 to 1
 static int lastCar;
 static void heal(float part) { const int most = g::GET_ENTITY_MAX_HEALTH(me()); g::SET_ENTITY_HEALTH(me(), std::min(most, g::GET_ENTITY_HEALTH(me()) + static_cast<int>((most - 100) * part)), 0, 0); }
-static bool play(int ped, const char *dict, const char *name, int flag, int ms = -1) {
+bool play(int ped, const char *dict, const char *name, int flag, int ms) {
     if (!g::HAS_ANIM_DICT_LOADED(dict)) { g::REQUEST_ANIM_DICT(dict); return false; }
     g::TASK_PLAY_ANIM(ped, dict, name, 8, -8, ms, flag, 0, false, false, false);
     return true;
@@ -182,13 +193,14 @@ static void usePart(int car, int part) {
 static struct { bool open = false; int tab = 0, pick = -1; float x = 0, y = 0; } wheel;
 enum Tab { GunTab, ItemTab, CarTab };
 static const char *const TABS[] = {"WEAPONS", "ITEMS", "VEHICLE"};
-static void click(const char *name) { g::PLAY_SOUND_FRONTEND(-1, name, "HUD_FRONTEND_DEFAULT_SOUNDSET", false); }
+void click(const char *name) { g::PLAY_SOUND_FRONTEND(-1, name, "HUD_FRONTEND_DEFAULT_SOUNDSET", false); }
 
+static constexpr int WHERE[8] = {1, 2, 0, 7, 3, 4, 5, 6};         // clockwise from the top: which gun slot, 0 empty hands, 7 the trunk
 static void wheelChoose() {
-    const int i = wheel.pick;
-    if (i < 0) return;
-    if (wheel.tab == ItemTab) return useItem(i);
-    if (wheel.tab == CarTab) { if (const int car = myCar()) usePart(car, i); return; }
+    if (wheel.pick < 0) return;
+    if (wheel.tab == ItemTab) return useItem(wheel.pick);
+    if (wheel.tab == CarTab) { if (const int car = myCar()) usePart(car, wheel.pick); return; }
+    const int i = WHERE[wheel.pick];
     if (i == 0) return hold(FIST);
     if (i == 7) {
         const int car = trunkCar();
@@ -198,49 +210,118 @@ static void wheelChoose() {
     }
     if (const unsigned gun = onMe().gun[i - 1]) hold(gun);
 }
-static void wheelDraw() {
-    static constexpr float CX = 0.5f, CY = 0.5f, RING = 0.26f;
-    const float wide = squash();
-    g::DRAW_RECT(0.5f, 0.5f, 1, 1, 10, 6, 20, 120, false);
-    const int car = myCar(), tabs = car ? 3 : 2;
-    for (int t = 0; t < tabs; ++t) {
-        const float x = CX + (t - (tabs - 1) / 2.0f) * 0.2f * wide;
+// The look follows GTA 6's: see-through cards in a ring, the picked one bright with a white edge, names only in the middle.
+static constexpr Tint STRIP{40, 38, 46}, TEAL{37, 209, 185}, NAVY{25, 28, 45}, INK{30, 30, 35};
+static float acrossK;                          // keeps shapes right on wide screens
+static float mid(float u) { return 0.5f + (u - 0.5f) * acrossK; }
+static float fromLeft(float u) { return u * acrossK; }
+static float fromRight(float u) { return 1 - (1 - u) * acrossK; }
+static void rect(float x, float y, float w, float h, Tint c, int a) { g::DRAW_RECT(x, y, w * acrossK, h, c.r, c.g, c.b, a, false); }
+static void label(const std::string &t, float x, float y, float size, int shade, int align = 1) { drawText(t, x, y - size * 0.0385f, size, 4, shade, shade, shade, 255, align); }     // y is its middle
+static void drawArt(const Art &bits, float x, float y, float h, int a) { for (const Bit &b : bits) g::DRAW_RECT(x + b.x * h * squash(), y + b.y * h, b.w * h * squash(), b.h * h, b.c.r, b.c.g, b.c.b, a, false); }
+static bool picture(const std::string &icon, float x, float y, float h) {               // false until the game has loaded them
+    if (!g::HAS_STREAMED_TEXTURE_DICT_LOADED(ICONS)) { g::REQUEST_STREAMED_TEXTURE_DICT(ICONS, false); return false; }
+    g::DRAW_SPRITE(ICONS, icon.c_str(), x, y, 2 * h * squash(), h, 0, 255, 255, 255, 255, false, 0);      // twice as wide as tall
+    return true;
+}
+static std::string upper(std::string s) { for (char &c : s) if (c >= 'a' && c <= 'z') c -= 32; return s; }
+static std::string money(int n) { std::string s = std::to_string(std::max(0, n)); for (int i = static_cast<int>(s.size()) - 3; i > 0; i -= 3) s.insert(i, ","); return "$" + s; }
+static void ammoText(unsigned gun, float x, float y, float size) {                       // in the gun, then the rest a little darker
+    int in = 0;
+    g::GET_AMMO_IN_CLIP(me(), gun, &in);
+    const std::string a = std::to_string(in), b = std::to_string(std::max(0, g::GET_AMMO_IN_PED_WEAPON(me(), gun) - in));
+    const float split = x + (static_cast<float>(a.size()) - static_cast<float>(b.size())) * 0.0075f * size * acrossK;
+    label(a, split - 0.002f * acrossK, y, size, 255, 2); label(b, split + 0.002f * acrossK, y, size, 200, 0);
+}
+static void tabs(int count) {
+    static constexpr float WIDE[] = {0.064f, 0.047f, 0.060f};
+    float all = 0.003f * (count - 1);
+    for (int t = 0; t < count; ++t) all += WIDE[t];
+    float x = 0.5f - all / 2;
+    rect(mid(0.5f), 0.064f, 0.015f, 0.022f, WHITE, 255); label(onPad() ? "RB" : "E", mid(0.5f), 0.064f, 0.3f, 30);
+    for (int t = 0; t < count; ++t) {
         const bool on = t == wheel.tab;
-        drawText(TABS[t], x, 0.105f, 0.42f, 4, on ? 255 : 170, on ? 255 : 170, on ? 255 : 180, on ? 255 : 170, 1);
-        if (on) g::DRAW_RECT(x, 0.14f, 0.12f * wide, 0.004f, PINK.r, PINK.g, PINK.b, 255, false);
-    }
-    drawText(onPad() ? "RB" : "E", CX + (tabs * 0.1f + 0.05f) * wide, 0.108f, 0.36f, 4, 170, 170, 180, 220, 1);
-    drawText("$" + std::to_string(std::max(0, cashNow())), 0.985f, 0.085f, 0.5f, 4, 150, 230, 150, 255, 2);
-    std::string title, note;
-    for (int i = 0; i < 8; ++i) {
-        std::string name, under; bool there = true;
-        if (wheel.tab == ItemTab) {
-            name = ITEM[i].name; there = !ITEM[i].most || left_[i];
-            if (ITEM[i].most) under = "x" + std::to_string(left_[i]);
-            if (i == wheel.pick) note = ITEM[i].hint;
-        } else if (wheel.tab == CarTab) name = PART[i];
-        else if (i == 0) name = "Unarmed";
-        else if (i == 7) { name = "Trunk"; there = trunkCar() != 0; if (i == wheel.pick) note = there ? "Swap guns" : "Stand at your car's trunk"; }
-        else {
-            const unsigned gun = onMe().gun[i - 1];
-            const Mine *m = gun ? gunBy(gun) : nullptr;
-            static constexpr const char *EMPTY[] = {"Pistol", "Pistol", "Long gun", "Long gun", "Melee", "Thrown"};
-            name = m ? m->name : EMPTY[i - 1]; there = m;
-            if (m && m->group != Melee) under = std::to_string(g::GET_AMMO_IN_PED_WEAPON(me(), gun));
-            if (!m && i == wheel.pick) note = "Empty";
+        for (int i = 0; i < 4; ++i) {          // edges between tabs lean like a slash
+            const float lean = (1.5f - i) * 0.0011f, l = x + (t ? lean : 0), r = x + WIDE[t] + (t < count - 1 ? lean : 0);
+            rect(mid((l + r) / 2), 0.0884f + 0.00775f * (i + 0.5f), r - l, 0.00775f, on ? Tint{255, 255, 255} : NAVY, on ? 255 : 190);
         }
-        const float turn = i * 0.7853982f, x = CX + std::sin(turn) * RING * wide, y = CY - std::cos(turn) * RING;
-        const bool on = i == wheel.pick;
-        card(x, y, on ? 0.176f : 0.164f, on ? 0.118f : 0.108f, on ? PINK : DARK, on ? 240 : 210);
-        const Tint c = there ? WHITE : GREY;
-        const auto space = name.size() > 14 ? name.find(' ', 3) : std::string::npos;       // long names take two lines
-        if (space == std::string::npos) drawText(name, x, y - 0.018f, 0.3f, 0, c.r, c.g, c.b, 255, 1);
-        else { drawText(name.substr(0, space), x, y - 0.032f, 0.28f, 0, c.r, c.g, c.b, 255, 1); drawText(name.substr(space + 1), x, y - 0.013f, 0.28f, 0, c.r, c.g, c.b, 255, 1); }
-        if (!under.empty()) drawText(under, x, y + 0.012f, 0.32f, 4, c.r, c.g, c.b, 220, 1);
-        if (on) title = name;
+        label(TABS[t], mid(x + WIDE[t] / 2), 0.1039f, 0.36f, on ? INK.r : 255);
+        x += WIDE[t] + 0.003f;
     }
-    if (!title.empty()) drawText(title, CX, CY - 0.03f, 0.55f, 4, 255, 255, 255, 255, 1);
-    if (!note.empty()) drawText(note, CX, CY + 0.012f, 0.3f, 0, 200, 200, 210, 255, 1);
+}
+static void corners() {                        // health top left, money top right, quick use bottom left
+    const int most = g::GET_ENTITY_MAX_HEALTH(me());
+    const float health = std::clamp((g::GET_ENTITY_HEALTH(me()) - 100) / std::max(1.0f, most - 100.0f), 0.0f, 1.0f);
+    static float fullBreath = 1;               // the game only says how many seconds of sprint are left, so the most we've seen is full
+    const float seconds = g::GET_PLAYER_SPRINT_TIME_REMAINING(g::PLAYER_ID());
+    fullBreath = std::max(fullBreath, seconds);
+    const float breath = std::clamp(seconds / fullBreath, 0.0f, 1.0f), armor = std::clamp(g::GET_PED_ARMOUR(me()) / 100.0f, 0.0f, 1.0f);
+    const struct { float y, part, length; Tint c; } BARS[] = {{0.040f, health, 0.111f, {244, 170, 198}}, {0.072f, breath, 0.081f, {113, 232, 212}}, {0.103f, armor, 0.069f, {159, 135, 255}}};
+    for (const auto &b : BARS) {
+        rect(fromLeft(0.021f), b.y, 0.0125f, 0.022f, {24, 22, 30}, 220); rect(fromLeft(0.021f), b.y, 0.005f, 0.009f, b.c, 255);
+        rect(fromLeft(0.031f + b.length / 2), b.y, b.length, 0.012f, {20, 20, 26}, 130);
+        rect(fromLeft(0.031f + b.length * b.part / 2), b.y, b.length * b.part, 0.012f, b.c, 255);
+    }
+    const float y = g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID()) ? 0.112f : 0.043f;
+    rect(fromRight(0.977f), y, 0.009f, 0.013f, {92, 200, 104}, 255); label(money(cashNow()), fromRight(0.966f), y, 0.52f, 255, 2);
+    for (int i : {0, 1}) {
+        const float x = fromLeft(i ? 0.1115f : 0.0465f);
+        rect(x, 0.858f, 0.055f, 0.068f, {34, 34, 34}, 190); rect(x, 0.907f, 0.055f, 0.030f, {38, 32, 46}, 230);
+        drawArt(art::ITEMS[i], x, 0.857f, 0.052f, left_[i] ? 255 : 90);
+        label(std::to_string(left_[i]), x - 0.007f * acrossK, 0.907f, 0.38f, 255); rect(x + 0.007f * acrossK, 0.907f, 0.006f, 0.0105f, i ? Tint{255, 196, 60} : Tint{244, 150, 190}, 255);
+        rect(x, 0.957f, 0.017f, 0.030f, WHITE, 255); label(onPad() ? (i ? "Y" : "X") : (i ? "2" : "1"), x, 0.957f, 0.36f, 30);
+    }
+}
+static void wheelDraw() {
+    static constexpr float CX[8] = {0.5f, 0.62f, 0.65f, 0.62f, 0.5f, 0.38f, 0.35f, 0.38f}, CY[8] = {0.231f, 0.325f, 0.485f, 0.643f, 0.729f, 0.643f, 0.485f, 0.325f};
+    static constexpr const char *ROLE[] = {"SIDEARM", "SIDEARM", "SIDEARM", "LONG GUN", "LONG GUN", "MELEE", "EXPLOSIVES", "VEHICLE"};
+    static constexpr const char *KIND[] = {"HEALTH", "ENERGY", "ARMOR", "FOOD", "SMOKES", "HEADWEAR", "GEAR", "VEHICLE"};
+    acrossK = 1.7778f * squash();
+    g::DRAW_RECT(0.5f, 0.5f, 1, 1, 0, 0, 0, 115, false);
+    tabs(myCar() ? 3 : 2);
+    corners();
+    std::string title, role, note;
+    const int car = trunkCar();
+    for (int i = 0; i < 8; ++i) {              // slots are drawn even when empty, with a plus
+        const bool on = i == wheel.pick;
+        const float x = mid(CX[i]), y = CY[i], w = on ? 0.103f : 0.098f, h = on ? 0.120f : 0.112f, strip = y + h / 2 - 0.015f, icon = y - 0.014f;
+        const int what = WHERE[i];
+        const Mine *m = wheel.tab == GunTab && what >= 1 && what <= SLOTS && onMe().gun[what - 1] ? gunBy(onMe().gun[what - 1]) : nullptr;
+        if (on) for (int s = 0; s < 10; ++s) rect(x, y - h / 2 + h / 10 * (s + 0.5f), w, h / 10, {255, 255, 255}, 122 - s * 7);
+        else rect(x, y, w, h, {78, 78, 84}, 112);
+        const auto glow = [&](float from, float step, Tint c) { for (int s = 0; s < 9; ++s) rect(x, from + step * (s + 0.5f), w * 0.94f * std::sqrt(1 - (s + 0.5f) * (s + 0.5f) / 81), std::abs(step), c, 175 - s * 19); };
+        if (wheel.tab == ItemTab) {
+            drawArt(art::ITEMS[i], x, icon, 0.05f, ITEM[i].most && !left_[i] ? 90 : 255);
+            rect(x, strip, w - (on ? 0.004f : 0), 0.030f, STRIP, 230);
+            label(ITEM[i].most ? std::to_string(left_[i]) : i == Helmet ? (g::IS_PED_WEARING_HELMET(me()) ? "ON" : "OFF") : "USE", x, strip, 0.4f, 255);
+            if (on) { title = ITEM[i].name; role = KIND[i]; note = ITEM[i].hint; }
+        } else if (wheel.tab == CarTab) {
+            drawArt(art::PARTS[i], x, y, 0.05f, 255);
+            if (on) { title = PART[i]; role = "VEHICLE"; }
+        } else if (what == 7) {
+            drawArt(art::PARTS[Trunk], x, y, 0.05f, car ? 255 : 110);
+            if (on) { title = "Trunk"; role = ROLE[7]; note = car ? "Swap what you carry" : "Stand at your car's trunk"; }
+        } else if (what == 0) {
+            glow(y - h / 2 + 0.004f, 0.0025f, {225, 121, 155});
+            if (!picture("weapon_unarmed", x, y, 0.055f)) label("FISTS", x, y, 0.36f, 255);
+            if (on) { title = "Unarmed"; role = ROLE[0]; }
+        } else if (m) {
+            if (m->group == Side || m->group == Long) glow(strip - 0.015f, -0.0025f, TEAL);
+            if (!picture(m->icon, x, icon, 0.055f)) label(upper(m->name), x, icon, 0.3f, 255);     // its name until the pictures are loaded
+            if (m->group != Melee) {
+                rect(x, strip, w - (on ? 0.004f : 0), 0.030f, STRIP, 230);
+                if (m->group == Thrown) label(std::to_string(g::GET_AMMO_IN_PED_WEAPON(me(), m->hash)), x, strip, 0.4f, 255); else ammoText(m->hash, x, strip, 0.4f);
+            }
+            if (on) { title = m->name; role = ROLE[what]; }
+        } else {
+            rect(x, y, 0.0085f, 0.0015f, {200, 200, 200}, 180); rect(x, y, 0.0009f, 0.015f, {200, 200, 200}, 180);
+            if (on) { title = "Empty"; role = ROLE[what]; }
+        }
+        if (on) for (float side : {-1.0f, 1.0f}) { rect(x, y + side * (h / 2 - 0.0018f), w, 0.0036f, {255, 255, 251}, 255); rect(x + side * (w / 2 - 0.001f) * acrossK, y, 0.002f, h, {255, 255, 251}, 255); }
+    }
+    if (title.empty()) return;
+    label(upper(title), mid(0.5f), 0.467f, title.size() > 18 ? 0.42f : 0.5f, 255); label(role, mid(0.5f), 0.5f, 0.38f, 190);
+    if (!note.empty()) label(note, mid(0.5f), 0.53f, 0.3f, 160);
 }
 static void wheelClose(bool choose) {
     if (!wheel.open) return;
@@ -278,6 +359,8 @@ static void wheelTick() {
     block({1, 2, 24, 25, 38, 44, 45, 46, 51, 52, 68, 69, 70, 80, 85, 86, 91, 92, 106, 114, 140, 141, 142, 206, 257, 263, 264});
     if (next.hit(pad ? g::IS_DISABLED_CONTROL_PRESSED(2, 206) || g::IS_CONTROL_PRESSED(2, 206) : keyDown('E'))) { wheel.tab = (wheel.tab + 1) % (car ? 3 : 2); wheel.pick = -1; wheel.x = wheel.y = 0; click("NAV_LEFT_RIGHT"); }
     if (wheel.tab == CarTab && !car) wheel.tab = GunTab;
+    static Press quick[2];
+    for (int i : {0, 1}) if (quick[i].hit(pad ? g::IS_DISABLED_CONTROL_PRESSED(2, 203 + i) || g::IS_CONTROL_PRESSED(2, 203 + i) : keyDown('1' + i))) useItem(i);
     const float dx = g::GET_DISABLED_CONTROL_NORMAL(0, 1), dy = g::GET_DISABLED_CONTROL_NORMAL(0, 2);
     if (pad) { wheel.x = dx; wheel.y = dy; } else { wheel.x += dx * 0.6f; wheel.y += dy * 0.6f; }
     const float far = std::sqrt(wheel.x * wheel.x + wheel.y * wheel.y);
@@ -402,6 +485,15 @@ static int someoneAhead(float reach) {
     }
     return best;
 }
+bool handsBusy() { return wheel.open || heldPed; }
+void optionRow(float y, const char *key, const char *label) {
+    static constexpr float H = 0.036f;
+    const float wide = squash();
+    g::DRAW_RECT(0.985f - 0.14f * wide, y + H / 2, 0.28f * wide, H - 0.004f, DARK.r, DARK.g, DARK.b, 190, false);
+    g::DRAW_RECT(0.985f - 0.018f * wide, y + H / 2, 0.036f * wide, H - 0.004f, PINK.r, PINK.g, PINK.b, 235, false);
+    drawText(key, 0.985f - 0.018f * wide, y + 0.004f, 0.36f, 4, 255, 255, 255, 255, 1);
+    drawText(label, 0.985f - 0.046f * wide, y + 0.004f, 0.36f, 4, 240, 240, 245, 255, 2);
+}
 static void peopleTickSix() {
     static Press keys[4];
     static int focus = 0; static unsigned long long looked = 0;
@@ -439,13 +531,9 @@ static void peopleTickSix() {
     if (gun && options.size() == 1) block({21, 38, 46, 51}); else block({21, 22, 23, 24, 25, 38, 44, 45, 46, 47, 51, 52, 58, 80, 140, 141, 142, 143, 257, 263, 264});
     const bool pad = onPad();
     int chosen = -1;
-    const float wide = squash(), h = 0.036f, top = 0.90f - h * options.size();
+    const float h = 0.036f, top = 0.90f - h * options.size();
     for (size_t i = 0; i < options.size(); ++i) {
-        const float y = top + h * i;
-        g::DRAW_RECT(0.985f - 0.14f * wide, y + h / 2, 0.28f * wide, h - 0.004f, DARK.r, DARK.g, DARK.b, 190, false);
-        g::DRAW_RECT(0.985f - 0.018f * wide, y + h / 2, 0.036f * wide, h - 0.004f, PINK.r, PINK.g, PINK.b, 235, false);
-        drawText(pad ? PADNAME[i] : KEYNAME[i], 0.985f - 0.018f * wide, y + 0.004f, 0.36f, 4, 255, 255, 255, 255, 1);
-        drawText(options[i].label, 0.985f - 0.046f * wide, y + 0.004f, 0.36f, 4, 240, 240, 245, 255, 2);
+        optionRow(top + h * i, pad ? PADNAME[i] : KEYNAME[i], options[i].label);
         if (keys[i].hit(pad ? g::IS_DISABLED_CONTROL_PRESSED(2, PADS[i]) || g::IS_CONTROL_PRESSED(2, PADS[i]) : keyDown(KEYS[i]))) chosen = static_cast<int>(i);
     }
     if (chosen >= 0) options[chosen].run();
@@ -468,6 +556,11 @@ static bool matches(int d) { return file[d].known && file[d].as == looks(d); }
 static void sixCloseFile() { for (auto &f : file) f = {}; fileUntil = 0; worst = 0; sixth = false; spottedSince = 0; }
 void sixCalm() { g::CLEAR_PLAYER_WANTED_LEVEL(g::PLAYER_ID()); starsWere = 0; sixCloseFile(); }
 static void setStars(int n) { g::SET_PLAYER_WANTED_LEVEL(g::PLAYER_ID(), n, false); g::SET_PLAYER_WANTED_LEVEL_NOW(g::PLAYER_ID(), false); starsWere = n; }
+void crime(int stars, bool alarm) {
+    if (g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID()) >= stars || (!policeOn && !alarm)) return;
+    setStars(stars);
+    if (policeOn && !alarm) starsWere = 0;     // looks new to policeTick, which goes looking for a witness
+}
 static bool sees(int ped) { return g::HAS_ENTITY_CLEAR_LOS_TO_ENTITY(ped, me(), 17); }
 static bool copSees(float reach) { int n = 0; for (int ped : closestPeds(reach)) if (isCop(ped) && ++n <= 6 && sees(ped)) return true; return false; }
 
@@ -478,7 +571,7 @@ static void policeTick() {
     int stars = g::GET_PLAYER_WANTED_LEVEL(player);
     if (g::IS_PLAYER_DEAD(player) || g::IS_PLAYER_BEING_ARRESTED(player, true)) { sixCloseFile(); witness.ped = 0; starsWere = stars; return; }
     // Small crimes need a witness. Three stars or more at once is an alarm or a restricted place, and those know already.
-    if (stars && !starsWere && stars <= 2 && !menuOpen()) {
+    if (stars && !starsWere && stars <= 2 && !menuOpen() && !inStore()) {
         if (!copSees(60)) {
             int who = 0; bool other = false;
             if (!witness.ped) for (int ped : closestPeds(40)) if (ped != heldPed && !met.count(ped) && g::IS_PED_HUMAN(ped) && !g::IS_PED_IN_ANY_VEHICLE(ped, false) && sees(ped)) { who = ped; break; }
@@ -532,20 +625,21 @@ static void policeTick() {
     g::HIDE_HUD_COMPONENT_THIS_FRAME(1);       // the game's own five
     bool any = false; for (const auto &f : file) any |= f.known;
     if (!stars && !any) return;
-    const float wide = squash(), y = 0.06f, step = 0.031f * wide;
+    const float wide = squash(), y = 0.040f, step = 0.0349f * wide;
     const bool blink = t / 400 % 2;
     const int shown = stars >= 5 && sixth ? 6 : stars;
     for (int i = 0; i < 6; ++i) {
         const bool on = 5 - i < shown;          // they fill from the right, like the game's
-        const Tint c = !on ? Tint{70, 70, 82} : sixth ? Tint{255, 60, 60} : seen || blink ? WHITE : GREY;
+        const Tint c = !on ? Tint{70, 70, 82} : sixth || seen ? Tint{230, 45, 55} : blink ? WHITE : GREY;
         star(0.976f - (5 - i) * step, y, 0.0135f, c, on ? 255 : 130);
     }
-    float x = 0.976f - 5.8f * step;
+    float x = 0.984f;
+    static constexpr float UNDER = 0.075f;
     for (int d = DETAILS - 1; d >= 0; --d) if (file[d].known) {
         const float w = (0.018f + 0.0115f * std::string_view(DETAIL[d]).size()) * wide;
         const bool same = matches(d);
-        g::DRAW_RECT(x - w / 2, y, w, 0.024f, same ? PINK.r : 40, same ? PINK.g : 40, same ? PINK.b : 50, same ? 225 : 170, false);
-        drawText(DETAIL[d], x - w / 2, y - 0.0125f, 0.29f, 4, 255, 255, 255, same ? 255 : 120, 1);
+        g::DRAW_RECT(x - w / 2, UNDER, w, 0.024f, same ? PINK.r : 40, same ? PINK.g : 40, same ? PINK.b : 50, same ? 225 : 170, false);
+        drawText(DETAIL[d], x - w / 2, UNDER - 0.0125f, 0.29f, 4, 255, 255, 255, same ? 255 : 120, 1);
         x -= w + 0.006f * wide;
     }
 }
@@ -600,7 +694,7 @@ static void fuelTick(float dt) {
 }
 
 static void everythingBack() {
-    wheelClose(false); letGo(); stand();
+    wheelClose(false); letGo(); stand(); breakInStop(); storeStop();
     for (const auto &e : met) forget(e.first);
     met.clear(); witness.ped = 0; sixCloseFile(); starsWere = g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID());
 }
@@ -612,7 +706,14 @@ void sixTick() {
     if (!was) { was = true; g::REQUEST_CLIP_SET("move_ped_crouched"); g::REQUEST_CLIP_SET("move_ped_crouched_strafing"); starsWere = g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID()); }
     if (const int today = g::GET_CLOCK_DAY_OF_MONTH(); today != day) { day = today; for (int i = 0; i < ITEMS; ++i) left_[i] = ITEM[i].most; }
     if (wheelOn) wheelTick(); else wheelClose(false);
+    if (wheelOn && !wheel.open && !myCar() && g::IS_PED_ARMED(me(), 4)) {
+        acrossK = 1.7778f * squash();
+        g::HIDE_HUD_COMPONENT_THIS_FRAME(2);
+        ammoText(g::GET_SELECTED_PED_WEAPON(me()), fromRight(0.962f), 0.112f, 0.46f);
+    }
     if (peopleOn && !peopleAreFighting()) peopleTickSix(); else if (heldPed) letGo();
+    if (carsOn) breakInTick(g::GET_FRAME_TIME()); else breakInStop();
+    if (storesOn) storeTick(g::GET_FRAME_TIME()); else storeStop();
     if (policeOn) policeTick();
     if (crouchOn) crouchTick(); else stand();
     if (fuelOn) fuelTick(g::GET_FRAME_TIME());
@@ -629,6 +730,9 @@ static Page &howPage() {
         row("Swap guns", "Scroll wheel", "Only between what's on you.");
         row("Talk to someone", "Aim with empty hands", "Stand close and look at them.");
         row("Rob someone", "Aim a gun, then E / A", "One in five fights back.");
+        row("Locked car", "F or G / Y or B", "Stand at the driver's door.");
+        row("Rob a store", "Aim at the clerk", "G / B shouts. Then crack the safe out back with E / A.");
+        row("Hot-wire", "Hold A + D / both sticks in", "Left stick right, right stick left.");
         row("Crouch", "Ctrl / left stick", "Press again to stand up.");
         row("Fill up", "Hold E / A", "Stop at a gas station.");
     }
@@ -638,13 +742,15 @@ Page &sixPage() {
     static Page p;
     if (p.items.empty()) {
         p.title = "GTA 6 mode";
-        remember("Six", &six); remember("SixWheel", &wheelOn, true); remember("SixPeople", &peopleOn, true); remember("SixPolice", &policeOn, true); remember("SixCrouch", &crouchOn, true); remember("SixFuel", &fuelOn, true);
+        remember("Six", &six); remember("SixWheel", &wheelOn, true); remember("SixPeople", &peopleOn, true); remember("SixPolice", &policeOn, true); remember("SixCrouch", &crouchOn, true); remember("SixFuel", &fuelOn, true); remember("SixCars", &carsOn, true); remember("SixStores", &storesOn, true);
         p.items = {
             toggle("GTA 6 mode", "Turns on everything below. Pauses during missions.", &six),
             link("Controls", "Which buttons do what.", &howPage()),
             toggle("Weapon and item wheel", "2 pistols and 2 long guns on you, the rest in your trunk.", &wheelOn),
             toggle("Talk to people", "Greet, antagonize, question, grab, tie up, rob.", &peopleOn),
             toggle("Smarter police", "Witnesses, six stars, and they remember your look.", &policeOn),
+            toggle("Locked cars", "Pick, clone or smash your way in, then hot-wire.", &carsOn),
+            toggle("Store robberies", "Shout before the clerk hits the panic button. Safes too.", &storesOn),
             toggle("Crouch", "Real crouching instead of the sneaky walk.", &crouchOn),
             toggle("Fuel", "Fill up now and then. A tank lasts over half an hour.", &fuelOn),
         };
