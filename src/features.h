@@ -1,7 +1,8 @@
 #pragma once
 #include "hook.h"
 #include "menu.h"
-constexpr const char *VERSION = "1.3.0";       // the same as in switch/Switch.cs
+constexpr const char *VERSION = "1.3.1";       // the same as in switch/Switch.cs
+double exactMs();                              // for timing the menu itself
 void startUpdater();                           // gets a newer version ready while you play
 Page &mainPage();
 Page &playerPage(); Page &carPage(); Page &gunPage(); Page &teleportPage(); Page &worldPage();

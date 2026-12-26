@@ -9,6 +9,12 @@ void scriptMain();
 static HMODULE self;
 
 unsigned long long nowMs() { return GetTickCount64(); }
+double exactMs() {
+    static const double each = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return 1000.0 / f.QuadPart; }();
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return t.QuadPart * each;
+}
 bool keyDown(int vk) {
     static ULONGLONG checked = 0;
     static bool inFront = false;

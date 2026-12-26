@@ -234,7 +234,18 @@ void menuDraw() {
 
 void frame() {
     if (extra) extra->tick();                  // first, so what it draws sits behind the menu
+    const double began = exactMs();
     playerTick(); bodyTick(); carTick(); garageTick(); crashTick(); gunTick(); peopleTick(); lifeTick(); worldTick(); chaosTick();
+    // Once a minute, note how long all of that takes, so slowness can be seen from outside the game.
+    static double total = 0, worst = 0;
+    static int count = 0;
+    static unsigned long long note = nowMs() + 60000;
+    const double took = exactMs() - began;
+    total += took; worst = std::max(worst, took); ++count;
+    if (nowMs() > note) {
+        settingWrite("MenuMicroseconds", std::to_string(static_cast<int>(total / count * 1000)) + " average, " + std::to_string(static_cast<int>(worst * 1000)) + " worst");
+        total = worst = 0; count = 0; note = nowMs() + 60000;
+    }
     menuDraw();
     quietControls();
     scriptWait(0);

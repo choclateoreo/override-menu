@@ -25,28 +25,39 @@ bool loadModel(unsigned hash) {
     }
     return true;
 }
-std::vector<int> nearbyPeds(float radius, bool dead) {
-    static int all[512];
+// Collecting every person or car is the slow part, so keep each list for a quarter of a second, and drop far ones first.
+static std::vector<int> nearby(const int *all, int n, float radius, int skip) {
     std::vector<int> found;
-    int n = worldGetAllPeds(all, 512);
-    if (n <= 1) {                              // the hook can refuse; the game's own list has the closest 32
-        unsigned long long close[33] = {32};
-        n = std::clamp(g::GET_PED_NEARBY_PEDS(me(), close, -1), 0, 32);
-        for (int i = 0; i < n; ++i) all[i] = static_cast<int>(close[i + 1]);
+    const Vec3 a = g::GET_ENTITY_COORDS(me(), false);
+    for (int i = 0; i < n; ++i) {
+        if (all[i] == skip || !g::DOES_ENTITY_EXIST(all[i])) continue;
+        const Vec3 b = g::GET_ENTITY_COORDS(all[i], false);
+        const float x = a.x - b.x, y = a.y - b.y, z = a.z - b.z;
+        if (x * x + y * y + z * z < radius * radius && !g::IS_ENTITY_A_MISSION_ENTITY(all[i])) found.push_back(all[i]);
     }
-    for (int i = 0; i < n; ++i)
-        if (g::DOES_ENTITY_EXIST(all[i]) && !isMine(all[i]) && !g::IS_ENTITY_A_MISSION_ENTITY(all[i]) &&
-            g::IS_PED_DEAD_OR_DYING(all[i], true) == dead && distanceTo(all[i]) < radius) found.push_back(all[i]);
+    return found;
+}
+std::vector<int> nearbyPeds(float radius, bool dead) {
+    static int all[512], n = 0;
+    static unsigned long long fresh = 0;
+    if (nowMs() >= fresh) {
+        fresh = nowMs() + 250;
+        n = worldGetAllPeds(all, 512);
+        if (n <= 1) {                          // the hook can refuse; the game's own list has the closest 32
+            unsigned long long close[33] = {32};
+            n = std::clamp(g::GET_PED_NEARBY_PEDS(me(), close, -1), 0, 32);
+            for (int i = 0; i < n; ++i) all[i] = static_cast<int>(close[i + 1]);
+        }
+    }
+    auto found = nearby(all, n, radius, me());
+    std::erase_if(found, [dead](int ped) { return isMine(ped) || g::IS_PED_DEAD_OR_DYING(ped, true) != dead; });
     return found;
 }
 std::vector<int> nearbyCars(float radius) {
-    static int all[512];
-    std::vector<int> found;
-    const int mine = myCar();
-    for (int i = 0, n = worldGetAllVehicles(all, 512); i < n; ++i)
-        if (all[i] != mine && g::DOES_ENTITY_EXIST(all[i]) && !g::IS_ENTITY_A_MISSION_ENTITY(all[i]) && distanceTo(all[i]) < radius)
-            found.push_back(all[i]);
-    return found;
+    static int all[512], n = 0;
+    static unsigned long long fresh = 0;
+    if (nowMs() >= fresh) { fresh = nowMs() + 250; n = worldGetAllVehicles(all, 512); }
+    return nearby(all, n, radius, myCar());
 }
 
 static void giveMoney() {

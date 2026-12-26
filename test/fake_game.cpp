@@ -33,6 +33,7 @@ static int global_;
 unsigned long long nowMs() { return clockMs; }
 bool keyDown(int vk) { return keys[vk]; }
 void startUpdater() {}
+double exactMs() { return static_cast<double>(clockMs); }
 std::string settingRead(const char *k) { return ini[k]; }
 void settingWrite(const char *k, const std::string &v) { ini[k] = v; }
 bool allowOnlineCars() { global_ = 1; return true; }

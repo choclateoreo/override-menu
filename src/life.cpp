@@ -186,13 +186,9 @@ void driverCrashed(int car) {
     now(p, GotOut, 3000);
 }
 static void lookAround() {
-    static bool bodies = false;
-    if (bodies = !bodies; !bodies) {
-        static std::set<int> known;             // each body shocks people once
-        if (known.size() > 60) known.clear();
-        for (int ped : nearbyPeds(40, true)) if (g::IS_PED_HUMAN(ped) && known.insert(ped).second) { happened(g::GET_ENTITY_COORDS(ped, false), ped); break; }
-        return;
-    }
+    static std::set<int> known;                 // each body shocks people once
+    if (known.size() > 60) known.clear();
+    for (int ped : nearbyPeds(40, true)) if (g::IS_PED_HUMAN(ped) && known.insert(ped).second) { happened(g::GET_ENTITY_COORDS(ped, false), ped); break; }
     const auto near_ = nearbyPeds(45);
     std::erase_if(people, [&](const auto &e) { return std::find(near_.begin(), near_.end(), e.first) == near_.end(); });
     for (int ped : near_) {
@@ -218,7 +214,7 @@ void lifeTick() {
     static unsigned long long next = 0;
     static size_t turn = 0;
     if (!real || peopleAreFighting() || chaosLeft() || g::GET_MISSION_FLAG()) { if (!people.empty()) letGo(); return; }
-    if (nowMs() >= next) { next = nowMs() + 600; return lookAround(); }        // never in the same frame as thinking
+    if (nowMs() >= next) { next = nowMs() + 1000; return lookAround(); }        // never in the same frame as thinking
     if (order_.empty()) return;
     const auto it = people.find(order_[++turn % order_.size()]);
     if (it == people.end() || !g::DOES_ENTITY_EXIST(it->first) || g::IS_PED_DEAD_OR_DYING(it->first, true)) return;
