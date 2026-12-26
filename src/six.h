@@ -20,5 +20,5 @@ struct Dial {
     void start();
     bool turn(float dt, float slack, float seconds, float x, float y);     // draws it, true when done
 };
-void breakInTick(float dt); void breakInStop();
+void breakInTick(float dt); void breakInStop(); bool atLockedCar();
 void storeTick(float dt); void storeStop(); bool inStore();

@@ -89,6 +89,7 @@ static void pick(float dt) {
 }
 
 void breakInStop() { stopPicking(); target = 0; }
+bool atLockedCar() { return target || picking; }
 void breakInTick(float dt) {
     static unsigned long long next = 0; static Press quiet, smash;
     if (const int car = myCar()) {

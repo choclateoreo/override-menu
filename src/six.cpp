@@ -372,8 +372,8 @@ static void wheelTick() {
     wheelDraw();
 }
 
-// ---- People: hold aim with empty hands near someone, then pick what to say or do.
-struct Met { int insults = 0; bool tied = false, robbed = false; unsigned long long until = 0; const char *answer = nullptr, *backup = nullptr, *move = nullptr; unsigned long long at = 0; };
+// ---- People: stop next to someone with no gun out and the camera moves in, then pick what to say or do.
+struct Met { int insults = 0; bool ours = false, tied = false, robbed = false; unsigned long long until = 0; const char *answer = nullptr, *backup = nullptr, *move = nullptr; unsigned long long at = 0; };
 static std::map<int, Met> met;                 // people we've taken over from the game for a while
 enum Holding { Nobody, Shield, Shoulder };
 static int heldPed; static Holding holding_;
@@ -382,7 +382,7 @@ static struct { int ped = 0, stars = 0; unsigned long long calls = 0; } witness;
 
 static Met &meet(int ped, int ms) {
     Met &m = met[ped];
-    if (!m.until) { g::SET_ENTITY_AS_MISSION_ENTITY(ped, true, true); g::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(ped, true); }
+    if (!m.ours) { m.ours = true; g::SET_ENTITY_AS_MISSION_ENTITY(ped, true, true); g::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(ped, true); }
     m.until = nowMs() + ms;
     return m;
 }
@@ -390,6 +390,14 @@ static void forget(int ped) {
     if (!g::DOES_ENTITY_EXIST(ped)) return;
     g::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(ped, false);
     g::SET_ENTITY_AS_NO_LONGER_NEEDED(&ped);
+}
+static int talking; static unsigned long long talkUntil;      // who the camera is on
+static void stopTalking() {
+    if (!talking) return;
+    const auto it = met.find(talking);
+    if (it != met.end() && !it->second.at && !it->second.tied && talking != heldPed && talking != witness.ped) { it->second.until = 0; g::CLEAR_PED_TASKS(talking); }      // nothing was said, so they carry on
+    talking = 0;
+    g::STOP_GAMEPLAY_HINT(false); g::TASK_CLEAR_LOOK_AT(me());
 }
 static void answer(int ped, Met &m, const char *line, const char *backup, const char *move) { m.answer = line; m.backup = backup; m.move = move; m.at = nowMs() + 1500; g::TASK_TURN_PED_TO_FACE_ENTITY(ped, me(), 6000); g::TASK_LOOK_AT_ENTITY(ped, me(), 6000, 0, 2); }
 static void letGo(bool hurt = false) {
@@ -452,21 +460,22 @@ static std::vector<Option> optionsFor(int ped, bool gun) {
         return o;
     }
     const bool angry = it != met.end() && it->second.insults;
-    o.push_back({"Greet", [ped] { Met &m = meet(ped, 9000); say(me(), "GENERIC_HI"); gesture(me(), "gesture_hello"); answer(ped, m, m.insults ? "GENERIC_WHATEVER" : "GENERIC_HI", "GENERIC_HOWS_IT_GOING", "gesture_hello"); }});
-    o.push_back({"Antagonize", [ped] {
-        Met &m = meet(ped, 15000);
-        say(me(), "GENERIC_INSULT_MED"); gesture(me(), "gesture_you_hard");
-        if (++m.insults < 2) return answer(ped, m, "PROVOKE_GENERIC", "GENERIC_INSULT_MED", "gesture_what_hard");
-        if (ped % 3) { say(ped, "FIGHT", "GENERIC_CURSE_HIGH"); g::TASK_COMBAT_PED(ped, me(), 0, 16); }
-        else { say(ped, "GENERIC_FRIGHTENED_HIGH", "GENERIC_SHOCKED_HIGH"); g::TASK_SMART_FLEE_PED(ped, me(), 60, 12000, false, false); }
-    }});
     if (angry || witness.ped == ped) o.push_back({"Defuse", [ped] {
         Met &m = meet(ped, 8000);
         say(me(), "GENERIC_THANKS"); gesture(me(), "gesture_easy_now");
         if (dice(10) < 7) { m.insults = 0; g::CLEAR_PED_TASKS(ped); if (witness.ped == ped) { witness.ped = 0; toast("They won't call the police."); } answer(ped, m, "APOLOGY_NO_TROUBLE", "GENERIC_WHATEVER", "gesture_easy_now"); }
         else answer(ped, m, "GENERIC_INSULT_MED", nullptr, "gesture_no_way");
     }});
-    else o.push_back({"Question", [ped] { Met &m = meet(ped, 11000); gesture(me(), "gesture_what_soft"); answer(ped, m, "CHAT_STATE", "GENERIC_WHATEVER", ped % 2 ? "gesture_shrug_soft" : "gesture_point"); }});
+    else o.push_back({"Greet", [ped] { Met &m = meet(ped, 9000); say(me(), "GENERIC_HI"); gesture(me(), "gesture_hello"); answer(ped, m, "GENERIC_HI", "GENERIC_HOWS_IT_GOING", "gesture_hello"); }});
+    o.push_back({angry ? "Provoke" : "Taunt", [ped] {
+        Met &m = meet(ped, 15000);
+        say(me(), "GENERIC_INSULT_MED"); gesture(me(), "gesture_you_hard");
+        if (++m.insults < 2) return answer(ped, m, "PROVOKE_GENERIC", "GENERIC_INSULT_MED", "gesture_what_hard");
+        if (ped % 3) { say(ped, "FIGHT", "GENERIC_CURSE_HIGH"); g::TASK_COMBAT_PED(ped, me(), 0, 16); }
+        else { say(ped, "GENERIC_FRIGHTENED_HIGH", "GENERIC_SHOCKED_HIGH"); g::TASK_SMART_FLEE_PED(ped, me(), 60, 12000, false, false); }
+        stopTalking();                         // the camera and buttons are yours again for the fight
+    }});
+    o.push_back({"Question", [ped] { Met &m = meet(ped, 11000); gesture(me(), "gesture_what_soft"); answer(ped, m, m.insults ? "GENERIC_WHATEVER" : "CHAT_STATE", "GENERIC_WHATEVER", ped % 2 ? "gesture_shrug_soft" : "gesture_point"); }});
     o.push_back({"Grab", [ped] { grab(ped, Shield); }});
     return o;
 }
@@ -485,7 +494,33 @@ static int someoneAhead(float reach) {
     }
     return best;
 }
-bool handsBusy() { return wheel.open || heldPed; }
+bool handsBusy() { return wheel.open || heldPed || talking; }
+static bool upset(int ped) { return g::IS_PED_IN_COMBAT(ped, me()) || g::IS_PED_FLEEING(ped); }
+static int talkTo(unsigned long long t) {      // who you're talking to, 0: nobody
+    static int near_ = 0, last = 0; static unsigned long long since = 0, moved = 0, looked = 0;
+    const float speed = g::GET_ENTITY_SPEED(me());
+    if (speed > 0.4f) moved = t;
+    if (last && (!g::DOES_ENTITY_EXIST(last) || distanceTo(last) > 3.5f)) last = 0;      // step away and back to talk again
+    const bool busy = speed > 2.2f || held(25) || atLockedCar() || g::IS_PED_IN_MELEE_COMBAT(me()) || g::IS_PED_RAGDOLL(me()) || g::IS_PED_SWIMMING(me()) || g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID()) > 1 || !g::IS_PLAYER_CONTROL_ON(g::PLAYER_ID());
+    if (talking) {
+        if (busy || !g::DOES_ENTITY_EXIST(talking) || g::IS_PED_DEAD_OR_DYING(talking, true) || distanceTo(talking) > 3.2f || t > talkUntil || upset(talking)) { last = talking; stopTalking(); }
+        return talking;
+    }
+    if (t < looked) return 0;
+    looked = t + 150;
+    // Only when you walked up and stopped: not for people passing by, and not over the game's own "press E" messages or cameras.
+    const int ped = busy || speed > 1 || t - moved > 1500 || g::IS_HELP_MESSAGE_BEING_DISPLAYED() || g::IS_GAMEPLAY_HINT_ACTIVE() ? 0 : someoneAhead(2.4f);
+    if (ped != near_) { near_ = ped; since = t; }
+    if (!ped || ped == last || t - since < 300 || upset(ped) || optionsFor(ped, false).empty()) return 0;
+    near_ = 0; talking = ped; talkUntil = t + 9000;
+    if (!met.count(ped) && witness.ped != ped && !g::IS_PED_STILL(ped)) { meet(ped, 9000); g::TASK_TURN_PED_TO_FACE_ENTITY(ped, me(), 9000); }      // someone sitting down stays down
+    g::TASK_LOOK_AT_ENTITY(ped, me(), 9000, 0, 2); g::TASK_LOOK_AT_ENTITY(me(), ped, 9000, 0, 2);
+    if (g::GET_FOLLOW_PED_CAM_VIEW_MODE() != 4) {      // the game's own numbers for a talk on foot; first person is close enough already
+        g::SET_GAMEPLAY_ENTITY_HINT(ped, 0, 0, 0.5f, true, -1, 700, 700, 0);
+        g::SET_GAMEPLAY_HINT_FOLLOW_DISTANCE_SCALAR(0.6f); g::SET_GAMEPLAY_HINT_CAMERA_RELATIVE_SIDE_OFFSET(0.015f); g::SET_GAMEPLAY_HINT_CAMERA_RELATIVE_VERTICAL_OFFSET(0.05f); g::SET_GAMEPLAY_HINT_FOV(35);
+    }
+    return ped;
+}
 void optionRow(float y, const char *key, const char *label) {
     static constexpr float H = 0.036f;
     const float wide = squash();
@@ -502,7 +537,7 @@ static void peopleTickSix() {
         const int ped = it->first; Met &m = it->second;
         const bool gone = !g::DOES_ENTITY_EXIST(ped) || g::IS_PED_DEAD_OR_DYING(ped, true);
         if (ped == heldPed && gone) letGo();
-        if (gone || (ped != heldPed && (t > m.until || distanceTo(ped) > 70))) { forget(ped); it = met.erase(it); continue; }
+        if (gone || (ped != heldPed && ped != talking && (t > m.until || distanceTo(ped) > 70))) { forget(ped); it = met.erase(it); continue; }
         if (m.answer && t >= m.at) { say(ped, m.answer, m.backup); gesture(ped, m.move); m.answer = nullptr; }
         if (m.tied && ped != heldPed && !g::IS_ENTITY_PLAYING_ANIM(ped, CUFFED, "idle", 3)) play(ped, CUFFED, "idle", 49);
         ++it;
@@ -515,28 +550,33 @@ static void peopleTickSix() {
         if (!g::IS_ENTITY_PLAYING_ANIM(heldPed, shield ? HOSTAGE : "nm", shield ? "victim_idle" : "firemans_carry", 3)) play(heldPed, shield ? HOSTAGE : "nm", shield ? "victim_idle" : "firemans_carry", shield ? 49 : 33);
         block({21, 22, 23, 24, 25, 37, 44, 75});
     }
-    if (menuOpen() || wheel.open || myCar()) { focus = 0; return; }
-    const bool gun = g::IS_PED_ARMED(me(), 4), aiming = held(25);
+    if (menuOpen() || wheel.open || myCar()) { stopTalking(); focus = 0; return; }
+    const bool gun = g::IS_PED_ARMED(me(), 4);
+    if (heldPed || gun) stopTalking();
     if (!heldPed) {
-        if (!aiming) { focus = 0; return; }
-        if (t >= looked) { looked = t + 150; focus = someoneAhead(gun ? 9.0f : 4.5f); }
+        if (!gun) focus = talkTo(t);
+        else if (!held(25)) focus = 0;
+        else if (t >= looked) { looked = t + 150; focus = someoneAhead(9); }
     }
     if (!heldPed && !focus) return;
     if (focus && !g::DOES_ENTITY_EXIST(focus)) { focus = 0; return; }
     const auto options = optionsFor(focus, gun && !heldPed);
     if (options.empty()) return;
-    // Keyboard E R F G; controller A X Y B. A gun in your hand keeps R and X for reloading, and then there's only one choice.
-    static constexpr int KEYS[] = {'E', 'R', 'F', 'G'}, PADS[] = {201, 203, 204, 202};
-    static constexpr const char *KEYNAME[] = {"E", "R", "F", "G"}, *PADNAME[] = {"A", "X", "Y", "B"};
-    if (gun && options.size() == 1) block({21, 38, 46, 51}); else block({21, 22, 23, 24, 25, 38, 44, 45, 46, 47, 51, 52, 58, 80, 140, 141, 142, 143, 257, 263, 264});
+    // Keyboard E R T G; controller A X R3 B. F and Y stay free for getting in a car, and you can still throw a punch or run off.
+    // A gun in your hand keeps R and X for reloading, and then there's only one choice.
+    static constexpr int KEYS[] = {'E', 'R', 'T', 'G'}, PADS[] = {201, 203, 210, 202};
+    static constexpr const char *KEYNAME[] = {"E", "R", "T", "G"}, *PADNAME[] = {"A", "X", "R3", "B"};
     const bool pad = onPad();
+    if (gun && options.size() == 1) block({21, 38, 46, 51}); else block({26, 28, 29, 38, 44, 45, 46, 47, 51, 52, 58, 80, 140, 141, 143, 263, 264});
+    if (pad) block({21, 22});
     int chosen = -1;
     const float h = 0.036f, top = 0.90f - h * options.size();
     for (size_t i = 0; i < options.size(); ++i) {
         optionRow(top + h * i, pad ? PADNAME[i] : KEYNAME[i], options[i].label);
         if (keys[i].hit(pad ? g::IS_DISABLED_CONTROL_PRESSED(2, PADS[i]) || g::IS_CONTROL_PRESSED(2, PADS[i]) : keyDown(KEYS[i]))) chosen = static_cast<int>(i);
     }
-    if (chosen >= 0) options[chosen].run();
+    if (talking) drawText(!g::IS_PED_HUMAN(focus) ? "Animal" : isCop(focus) ? "Police" : "Stranger", 0.985f, top - 0.034f, 0.36f, 4, 255, 255, 255, 255, 2);
+    if (chosen >= 0) { talkUntil = t + 9000; options[chosen].run(); }
 }
 
 // ---- Police: someone has to see it and call it in. Then they know your face, clothes, car and gun until you change them.
@@ -694,7 +734,7 @@ static void fuelTick(float dt) {
 }
 
 static void everythingBack() {
-    wheelClose(false); letGo(); stand(); breakInStop(); storeStop();
+    wheelClose(false); stopTalking(); letGo(); stand(); breakInStop(); storeStop();
     for (const auto &e : met) forget(e.first);
     met.clear(); witness.ped = 0; sixCloseFile(); starsWere = g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID());
 }
@@ -711,7 +751,7 @@ void sixTick() {
         g::HIDE_HUD_COMPONENT_THIS_FRAME(2);
         ammoText(g::GET_SELECTED_PED_WEAPON(me()), fromRight(0.962f), 0.112f, 0.46f);
     }
-    if (peopleOn && !peopleAreFighting()) peopleTickSix(); else if (heldPed) letGo();
+    if (peopleOn && !peopleAreFighting()) peopleTickSix(); else { stopTalking(); letGo(); }
     if (carsOn) breakInTick(g::GET_FRAME_TIME()); else breakInStop();
     if (storesOn) storeTick(g::GET_FRAME_TIME()); else storeStop();
     if (policeOn) policeTick();
@@ -728,7 +768,7 @@ static Page &howPage() {
         row("Next tab on the wheel", "E / RB", "Weapons, items, and your car when you're in it.");
         row("Wheel in a car, controller", "D-pad left + right stick up", "LB aims in a car, so it's this instead.");
         row("Swap guns", "Scroll wheel", "Only between what's on you.");
-        row("Talk to someone", "Aim with empty hands", "Stand close and look at them.");
+        row("Talk to someone", "Walk up and stop", "No gun out. Walk away to end it.");
         row("Rob someone", "Aim a gun, then E / A", "One in five fights back.");
         row("Locked car", "F or G / Y or B", "Stand at the driver's door.");
         row("Rob a store", "Aim at the clerk", "G / B shouts. Then crack the safe out back with E / A.");
@@ -747,7 +787,7 @@ Page &sixPage() {
             toggle("GTA 6 mode", "Turns on everything below. Pauses during missions.", &six),
             link("Controls", "Which buttons do what.", &howPage()),
             toggle("Weapon and item wheel", "2 pistols and 2 long guns on you, the rest in your trunk.", &wheelOn),
-            toggle("Talk to people", "Greet, antagonize, question, grab, tie up, rob.", &peopleOn),
+            toggle("Talk to people", "Walk up and stop. Greet, taunt, question or grab.", &peopleOn),
             toggle("Smarter police", "Witnesses, six stars, and they remember your look.", &policeOn),
             toggle("Locked cars", "Pick, clone or smash your way in, then hot-wire.", &carsOn),
             toggle("Store robberies", "Shout before the clerk hits the panic button. Safes too.", &storesOn),

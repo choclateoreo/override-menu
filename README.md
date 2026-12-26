@@ -17,7 +17,7 @@ Windows may say "Windows protected your PC", because the file isn't signed. Clic
 **Before GTA Online:** open **GTA Menu On-Off**, switch to ONLINE, then turn BattlEye back **on**.
 
 ## What's in it
-- **GTA 6 mode:** one switch for a weapon and item wheel, two pistols and two long guns on you with the rest in your trunk, greeting, robbing, grabbing and tying people up, witnesses, six stars, police who remember your face, clothes, car and gun, picking locks and hot-wiring, store robberies with a panic button and a safe, crouching, and fuel. A fan-made imitation, not the real thing
+- **GTA 6 mode:** one switch for a weapon and item wheel, two pistols and two long guns on you with the rest in your trunk, walking up to people to talk, robbing, grabbing and tying people up, witnesses, six stars, police who remember your face, clothes, car and gun, picking locks and hot-wiring, store robberies with a panic button and a safe, crouching, and fuel. A fan-made imitation, not the real thing
 - **Player:** god mode, fly through everything, turn into animals and aliens, invisible, never wanted, super jump, moves, walks, money
 - **Realistic crashes:** deep dents where you hit, parts that rip off, and engines that die
 - **Realistic people:** everyone has a personality. They chat, film trouble, help the hurt, get out and argue after a crash, and mind being stared at

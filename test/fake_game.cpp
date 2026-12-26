@@ -15,7 +15,7 @@ void scriptMain();
 
 static unsigned long long clockMs = 1000, hash_, answer[8], args[32];
 static int argc_, nextEntity = 1000, frames, calls, fails, inCar, stars, gravity, modelPolls;
-static float timeScale = 1, carSpeed = 10, lod; static int tcIndex = -1, tcSets, frameMs = 16; static bool clouds;
+static int zoomedOn; static float mySpeed, timeScale = 1, carSpeed = 10, lod; static int tcIndex = -1, tcSets, frameMs = 16; static bool clouds;
 static std::set<int> blocked, blockedNow;
 static std::map<int, unsigned> team; static std::map<int, int> fights; static unsigned playerModel = joaat("player_zero"), firstModel = playerModel;
 static bool dead, padControls[400], shooting, noList, frozen, solid = true; static float camYaw, myX = 10, myY = 20, myZ = 30; static int aimed, explosions, rocketsFired;
@@ -186,7 +186,10 @@ unsigned long long *nativeCall() {
     case id::SET_GRAVITY_LEVEL: gravity = a0; break;
     case id::SET_VEHICLE_FORWARD_SPEED: need(a0, "speed"); carSpeed = f(1); break;
     case id::SET_ENTITY_VELOCITY: case id::EXPLODE_VEHICLE: need(a0, "action"); break;
-    case id::GET_ENTITY_SPEED: ret(carSpeed); break;
+    case id::GET_ENTITY_SPEED: ret(a0 == 1 ? mySpeed : carSpeed); break;
+    case id::IS_PLAYER_CONTROL_ON: ret(1); break;
+    case id::SET_GAMEPLAY_ENTITY_HINT: need(a0, "zoom"); zoomedOn = a0; break;
+    case id::STOP_GAMEPLAY_HINT: zoomedOn = 0; break;
     case id::GET_TIMECYCLE_MODIFIER_INDEX: ret(tcIndex); break;
     case id::SET_TIMECYCLE_MODIFIER: tcIndex = 77; ++tcSets; break;
     case id::CLEAR_TIMECYCLE_MODIFIER: if (tcIndex != 77) { ++fails; puts("FAIL cleared a filter that isn't ours"); } tcIndex = -1; break;
@@ -343,11 +346,16 @@ int main(int argc, char **argv) {
         inHand = RPG; run(40); { std::set<unsigned> now_; for (int i = 0; i < 7; ++i) { padControls[14] = true; run(2); padControls[14] = false; run(2); now_.insert(inHand); } check(now_.count(RPG) && now_.size() == 7, "a gun you pick up takes a slot"); }
         inHand = FIST_; wheel_(0, -1, 1); check(exact("PAINKILLERS") && exact("3"), "E goes to items"); drop(); wheel_(0, -1, 1); check(exact("2"), "using one uses it up"); drop(); wheel_(0, 0); tap('1'); check(exact("1"), "1 uses painkillers without picking them"); drop();
         wheel_(-0.7f, 0.7f, 1); drop(); check(helmet, "the helmet goes on"); helmet = false;
-        myX = 10; myY = 20; camYaw = -90; canSee = false; said.clear(); acts.clear(); padControls[25] = true; run(20); check(shows("Greet") && shows("Antagonize") && shows("Question") && shows("Grab"), "aiming with empty hands offers things to say"); check(blocked.count(24) && blocked.count(23), "and those buttons don't also punch or steal a car");
-        tap('E'); run(110); check(said["GENERIC_HI"] >= 2, "you greet, they answer"); tap('R'); run(130); check(shows("Defuse"), "after an insult you can defuse it"); fightsWithMe = 0; acts.clear();
-        tap('G'); run(5); check(attached && shows("Tie up"), "grab holds them"); tap('F'); check(cash_ > 5000, "their cash is yours"); { const int had = cash_; tap('F'); check(cash_ == had, "only once"); }
-        const int them = attached; tap('R'); run(20); check(!attached && taken.count(them), "tied up and left standing"); run(20); check(shows("Pick up"), "then you can pick them up"); tap('E'); run(5); check(attached == them, "over the shoulder"); tap('E'); run(5); check(!attached, "and down again"); tap('R'); run(5);
-        padControls[25] = false; run(900); check(taken.empty(), "everyone goes back to normal after"); inHand = PISTOL; padControls[25] = true; run(20); check(shows("Rob") && !shows("Greet") && !blocked.count(45), "a gun offers only Rob, and R still reloads"); const int had = cash_; tap('E'); run(5); check(cash_ > had || fightsWithMe, "robbing pays or starts a fight"); padControls[25] = false; run(900); inHand = FIST_;
+        const auto walkUp = [] { mySpeed = 1.5f; run(12); mySpeed = 0; run(45); };
+        myX = 10; myY = 20; camYaw = -90; canSee = false; said.clear(); acts.clear(); mySpeed = 0; run(150); check(!shows("Greet") && !zoomedOn, "people passing by don't grab the camera");
+        mySpeed = 3; run(60); check(!zoomedOn, "running past doesn't either"); walkUp(); check(zoomedOn && shows("Greet") && shows("Taunt") && shows("Question") && shows("Grab") && exact("Stranger"), "walking up to someone zooms in and offers things to say");
+        check(!blocked.count(23) && !blocked.count(24) && !blocked.count(25) && blocked.count(140), "you can still get in a car or fight");
+        tap('E'); run(110); check(said["GENERIC_HI"] >= 2, "you greet, they answer"); tap('R'); run(130); check(zoomedOn && shows("Defuse") && shows("Provoke") && !shows("Greet"), "after an insult it's defuse or provoke"); fightsWithMe = 0; acts.clear();
+        mySpeed = 3; run(5); check(!zoomedOn && !shows("Defuse"), "walking off ends it"); mySpeed = 0; run(60); check(!zoomedOn, "and it stays ended"); myX = 300; run(20); myX = 10; walkUp(); check(zoomedOn, "until you come back"); run(620); check(!zoomedOn, "saying nothing ends it too"); myX = 300; run(20); myX = 10; walkUp();
+        padControls[25] = true; run(3); check(!zoomedOn, "aiming ends it"); padControls[25] = false; myX = 300; run(20); myX = 10; walkUp();
+        tap('G'); run(5); check(attached && shows("Tie up") && !zoomedOn, "grab holds them"); tap('T'); check(cash_ > 5000, "their cash is yours"); { const int had = cash_; tap('T'); check(cash_ == had, "only once"); }
+        const int them = attached; tap('R'); run(20); check(!attached && taken.count(them), "tied up and left standing"); walkUp(); check(shows("Pick up"), "then you can pick them up"); tap('E'); run(5); check(attached == them, "over the shoulder"); tap('E'); run(5); check(!attached, "and down again"); walkUp(); tap('R'); run(5);
+        myX = 300; run(900); check(taken.empty() && !zoomedOn, "everyone goes back to normal after"); myX = 10; inHand = PISTOL; padControls[25] = true; run(20); check(shows("Rob") && !shows("Greet") && !blocked.count(45), "a gun offers only Rob, and R still reloads"); const int had = cash_; tap('E'); run(5); check(cash_ > had || fightsWithMe, "robbing pays or starts a fight"); padControls[25] = false; run(900); inHand = FIST_;
         // Police
         canSee = false; stars = 1; run(3); check(!stars && lastToast.find("Nobody") != std::string::npos, "no witness, no stars"); run(5);
         canSee = true; stars = 2; run(3); check(!stars && shows("Calling the police"), "a witness starts a call"); run(200); check(!stars && shows("Calling the police"), "that takes a while"); run(400); check(stars == 2 && shows("CLOTHES"), "then the stars come, with your clothes"); check(count('R') < 200, "the stars are light to draw");
@@ -438,7 +446,7 @@ int main(int argc, char **argv) {
         tap(VK_F5); enter(mainPage(), "GTA 6 mode"); tap(VK_RETURN); run(20); save(dir + "/six.txt"); while (menuOpen()) tap(VK_BACK); run(30);
         stars = 3; cop = 104; padControls[37] = true; run(400); stickX = 0.7f; stickY = -0.7f; run(8); stickX = stickY = 0; run(2); save(dir + "/six_wheel.txt"); tap('E'); stickX = 1; run(8); stickX = 0; run(2); save(dir + "/six_items.txt"); padControls[37] = false; run(4); inCar = 200; run(3); padControls[37] = true; run(4); stickX = -0.7f; stickY = 0.7f; run(8); stickX = stickY = 0; run(2); save(dir + "/six_car.txt"); padControls[37] = false; run(4); inCar = 0;
         stars = 0; cop = 0; run(3); parked = true; carSpeed = 0; myX = 9; myY = 20.2f; run(40); tap('F'); stickX = 0.06f; run(12); stickX = 0; save(dir + "/six_lock.txt"); parked = false; run(700); myX = 10; myY = 20; alarms = 0; inHand = joaat("weapon_pistol"); clerk_ = 110; myX = 26; myY = -1345.6f; myZ = 29.5f; run(40); aimed = 110; run(300); save(dir + "/six_store.txt"); aimed = 0; clerk_ = 0; myX = 10; myY = 20; myZ = 30; run(40);
-        inHand = joaat("weapon_unarmed"); cop = 0; camYaw = -90; padControls[25] = true; run(30); save(dir + "/six_talk.txt"); padControls[25] = false; stars = 0; run(3); tap(VK_F5); enter(enter(mainPage(), "GTA 6 mode"), "GTA 6 mode"); while (menuOpen()) tap(VK_BACK);
+        inHand = joaat("weapon_unarmed"); cop = 0; camYaw = -90; mySpeed = 1.5f; run(12); mySpeed = 0; run(45); save(dir + "/six_talk.txt"); mySpeed = 3; run(5); mySpeed = 0; stars = 0; run(3); tap(VK_F5); enter(enter(mainPage(), "GTA 6 mode"), "GTA 6 mode"); while (menuOpen()) tap(VK_BACK);
         chaosToggle(); run(90); tap(VK_F5); to(mainPage(), "STOP THE CHAOS"); run(10); save(dir + "/chaos.txt"); (void)pl;
     }
     printf("%s: %d failed\n", mode.c_str(), fails);

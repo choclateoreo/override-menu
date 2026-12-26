@@ -19,7 +19,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("OVERRIDE")]
 [assembly: AssemblyProduct("OVERRIDE story mode menu")]
-[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.5.1.0")]
 
 class Problem : Exception { public Problem(string text) : base(text) { } }
 
