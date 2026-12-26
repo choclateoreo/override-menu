@@ -6,10 +6,12 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.IO.MemoryMappedFiles;
 using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
@@ -17,7 +19,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("OVERRIDE")]
 [assembly: AssemblyProduct("OVERRIDE story mode menu")]
-[assembly: AssemblyVersion("1.3.2.0")]
+[assembly: AssemblyVersion("1.3.3.0")]
 
 class Problem : Exception { public Problem(string text) : base(text) { } }
 
@@ -307,6 +309,12 @@ static class Program {
                 try {
                     var file = Updates.Get(v => { });
                     if (file == null || game == null) return 0;
+                    try {                       // tell the menu, so it can tell the player
+                        using (var shared = MemoryMappedFile.OpenExisting("OVERRIDE update " + Option(a, "--until"))) using (var view = shared.CreateViewAccessor()) {
+                            var text = Encoding.ASCII.GetBytes(Version.Parse(FileVersionInfo.GetVersionInfo(file).FileVersion).ToString(3));
+                            for (int i = text.Length - 1; i >= 0; i--) view.Write(i, text[i]);      // first letter last: that's what the menu looks for
+                        }
+                    } catch (FileNotFoundException) { }
                     try { Process.GetProcessById(int.Parse(Option(a, "--until"))).WaitForExit(); } catch (ArgumentException) { }
                     Process.Start(new ProcessStartInfo(file, "update --quiet --game \"" + game + "\" --saves \"" + Mod.Saves + "\" --wait " + Process.GetCurrentProcess().Id) { UseShellExecute = false });
                     return 0;

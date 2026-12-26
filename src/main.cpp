@@ -52,7 +52,7 @@ static Page &everythingPage() {
 
 Page &mainPage() {
     static Page p;
-    p.title = "Story mode menu";
+    p.title = std::string("Story mode menu ") + VERSION;
     if (!p.open) p.open = [](Page &page) {
         page.items = {
             link("Player", "God mode, flying, turn into animals, money.", &playerPage()),
@@ -72,6 +72,8 @@ Page &mainPage() {
         };
         page.items[8].danger = true;
         if (extra) page.items.insert(page.items.begin() + 7, link(extra->label, extra->hint, &extra->page()));
+        if (const auto found = updateReady(); !found.empty())
+            page.items.insert(page.items.begin(), action("New version ready: " + found, "Close GTA and it installs by itself.", [] { toast("Close GTA and it installs by itself."); }));
     };
     return p;
 }
@@ -80,7 +82,10 @@ void scriptMain() {
     playerPage(); carPage(); gunPage(); teleportPage(); worldPage(); peoplePage(); buildPage();   // loads the saved settings
     if (extra) extra->page();
     while (g::IS_SCREEN_FADED_OUT()) scriptWait(100);
-    startUpdater();
+    checkForUpdate();
     toast(std::string("OVERRIDE ") + VERSION + " is ready. Press F5, or hold RB for one second.");
-    for (;;) { menuInput(); frame(); }
+    for (bool told = false;;) {
+        if (!told && !updateReady().empty()) { told = true; toast("New version " + updateReady() + " found. It installs when you close GTA."); }
+        menuInput(); frame();
+    }
 }

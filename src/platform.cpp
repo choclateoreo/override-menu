@@ -3,7 +3,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include "hook.h"
-#include <utility>
+#include <atomic>
 
 void scriptMain();
 static HMODULE self;
@@ -47,22 +47,38 @@ void settingWrite(const char *key, const std::string &value) {
     WritePrivateProfileStringW(L"Override", wide(key).c_str(), wide(value).c_str(), iniPath().c_str());
 }
 
-// Runs our On-Off app, unseen. It looks for a newer version and puts it in once this game has closed.
-void startUpdater() {
-    static bool done = false;
-    if (std::exchange(done, true)) return;
+// Runs our On-Off app, unseen. It looks for a newer version, writes its number into a bit of memory we share,
+// and puts it in once this game has closed. On its own thread, because starting a program can take a few frames.
+static const char *news = nullptr;
+static std::atomic<bool> checking = false;
+static DWORD WINAPI runUpdater(void *) {
     const std::wstring folder = iniPath().substr(0, iniPath().find_last_of(L'\\')), app = folder + L"\\OVERRIDE On-Off.exe";
-    if (GetFileAttributesW(app.c_str()) == INVALID_FILE_ATTRIBUTES) return;
     std::wstring line = L"\"" + app + L"\" autoupdate --game \"" + folder + L"\" --until " + std::to_wstring(GetCurrentProcessId());
     STARTUPINFOW start{sizeof start};
     PROCESS_INFORMATION made{};
     // The game's launcher may end everything the game started, so step out of its group where that's allowed.
     for (DWORD flags : {CREATE_BREAKAWAY_FROM_JOB, 0})
         if (CreateProcessW(app.c_str(), line.data(), nullptr, nullptr, FALSE, flags, nullptr, folder.c_str(), &start, &made)) {
+            WaitForSingleObject(made.hProcess, INFINITE);      // it only stays when it has something to install
             CloseHandle(made.hThread); CloseHandle(made.hProcess);
-            return;
+            break;
         }
+    checking = false;
+    return 0;
 }
+void checkForUpdate() {
+    static ULONGLONG next = 0;
+    if (GetTickCount64() < next || checking.exchange(true)) return;
+    next = GetTickCount64() + 120000;          // GitHub allows 60 looks an hour
+    if (!news) {
+        const std::wstring name = L"OVERRIDE update " + std::to_wstring(GetCurrentProcessId());
+        if (HANDLE shared = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 32, name.c_str()))
+            news = static_cast<const char *>(MapViewOfFile(shared, FILE_MAP_READ, 0, 0, 32));
+    }
+    if (HANDLE thread = CreateThread(nullptr, 0, runUpdater, nullptr, 0, nullptr)) CloseHandle(thread);
+    else checking = false;
+}
+std::string updateReady() { return news && news[0] ? std::string(news, strnlen(news, 31)) : std::string(); }
 
 using Byte = unsigned char;
 // Pattern bytes, -1 matches anything. First byte must be fixed.

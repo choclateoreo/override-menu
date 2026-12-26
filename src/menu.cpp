@@ -150,6 +150,7 @@ void menuInput() {
     if (switching()) { if (page) show(nullptr); return; }
     if (toggled) {
         for (Held *h : {&up, &down, &left, &right, &enter, &back}) { h->down = true; h->since = nowMs(); h->next = h->since + 500; }
+        if (!page) checkForUpdate();
         sound(page ? "BACK" : "SELECT");
         return show(page ? nullptr : &mainPage());
     }

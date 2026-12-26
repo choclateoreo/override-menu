@@ -34,7 +34,9 @@ static int global_;
 
 unsigned long long nowMs() { return clockMs; }
 bool keyDown(int vk) { return keys[vk]; }
-void startUpdater() {}
+static int looks; static std::string newer;
+void checkForUpdate() { ++looks; }
+std::string updateReady() { return newer; }
 double exactMs() { return static_cast<double>(clockMs); }
 std::string settingRead(const char *k) { return ini[k]; }
 void settingWrite(const char *k, const std::string &v) { ini[k] = v; }
@@ -243,6 +245,8 @@ int main(int argc, char **argv) {
         tap(VK_F5); check(!menuOpen() && !blocked.count(MICHAEL), "Alt+F5 picks Michael, not the menu"); keys[ALT] = false; run(3); check(!menuOpen(), "and letting go doesn't open it");
         tap(VK_F5); run(3); check(menuOpen() && !blocked.count(WHEEL), "Alt isn't blocked by an open menu"); keys[ALT] = true; run(3); check(!menuOpen() && blocked.empty(), "Alt closes the menu"); keys[ALT] = false; run(2);
         tap(VK_F5); enter(mainPage(), "Search everything"); keys[ALT] = true; run(3); check(!menuOpen() && blocked.empty(), "even while typing"); keys[ALT] = false; run(2);
+        { const int before = looks; tap(VK_F5); check(looks == before + 1, "opening the menu looks for a new version"); tap(VK_F5); check(looks == before + 1, "closing it doesn't"); }
+        newer = "9.9.0"; run(3); check(lastToast.find("9.9.0") != std::string::npos, "you're told when there is one"); lastToast.clear(); tap(VK_F5); check(mainPage().items[0].label.find("9.9.0") != std::string::npos && std::any_of(mainPage().items.begin(), mainPage().items.end(), [](const Item &i) { return i.danger && i.label == "CHAOS"; }), "it's at the top of the menu"); run(60); check(lastToast.empty(), "and told only once"); tap(VK_F5); newer.clear(); tap(VK_F5); check(mainPage().items[0].label == "Player", "no notice when you're up to date"); tap(VK_F5); run(3);
         padMode = true; run(5); check(blocked.empty(), "controller: nothing is blocked with the menu closed");
         padKeys[206] = padKeys[190] = true; run(2); padKeys[206] = padKeys[190] = false; run(3); check(menuOpen() && blocked.count(WHEEL), "D-pad down moves the menu while it's open");
         padKeys[202] = true; run(2); padKeys[202] = false; run(3); check(!menuOpen() && blocked.empty(), "and switches characters again once it's closed"); padMode = false;

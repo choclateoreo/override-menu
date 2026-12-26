@@ -12,7 +12,7 @@ A story mode menu for **GTA V Enhanced 1.0.1158.16** on PC. Clean list, keyboard
 
 Windows may say "Windows protected your PC", because the file isn't signed. Click **More info**, then **Run anyway**.
 
-**Updates:** automatic. The menu looks for a new version each time you start story mode, and puts it in after you close GTA. Opening **GTA Menu On-Off** on your desktop checks too.
+**Updates:** automatic. The menu looks for a new version when you start story mode and when you open it. It tells you when there is one, and puts it in after you close GTA. Opening **GTA Menu On-Off** on your desktop checks too.
 
 **Before GTA Online:** open **GTA Menu On-Off**, switch to ONLINE, then turn BattlEye back **on**.
 
