@@ -14,7 +14,7 @@ float squash();                                // one height, as a width
 bool play(int ped, const char *dict, const char *name, int flag, int ms = -1);
 void click(const char *name);
 void optionRow(float y, const char *key, const char *label);      // bottom right, one choice
-void crime(int stars, bool alarm);             // an alarm tells the police by itself, anything else needs a witness
+void crime(int stars, bool alarm, bool found = false);       // an alarm tells the police by itself, anything else needs a witness. found: an officer is looking at you
 bool handsBusy();                              // the wheel is open, or you're holding someone
 
 // Turn to the sweet spot and hold it there. For locks, keys and safes.

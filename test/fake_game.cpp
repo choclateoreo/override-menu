@@ -192,6 +192,7 @@ unsigned long long *nativeCall() {
     case id::GET_GROUND_Z_FOR_3D_COORD: *reinterpret_cast<float *>(args[3]) = 28; ret(f(2) < 200 ? 1 : 0); break;
     case id::GET_CLOCK_HOURS: ret(14); break;
     case id::GET_MISSION_FLAG: ret(missionOn ? 1 : 0); break;
+    case id::GET_MAX_WANTED_LEVEL: ret(5); break;
     case id::GET_PLAYER_WANTED_LEVEL: ret(stars); break;
     case id::SET_PLAYER_WANTED_LEVEL: stars = static_cast<int>(args[1]); break;
     case id::CLEAR_PLAYER_WANTED_LEVEL: stars = 0; break;
@@ -392,7 +393,18 @@ int main(int argc, char **argv) {
         myX = 300; run(900); check((taken.empty() || *taken.begin() > 1000) && !zoomedOn, "everyone goes back to normal after"); myX = 10; inHand = PISTOL; padControls[25] = true; run(20); check(shows("Rob") && !shows("Greet") && !blocked.count(45), "a gun offers only Rob, and R still reloads"); const int had = cash_; tap('E'); run(5); check(cash_ > had || fightsWithMe, "robbing pays or starts a fight"); padControls[25] = false; run(900); inHand = FIST_;
         // Police
         canSee = false; stars = 1; run(3); check(!stars && lastToast.find("Nobody") != std::string::npos, "no witness, no stars"); run(5);
-        canSee = true; stars = 2; run(3); check(!stars && shows("Calling the police"), "a witness starts a call"); run(200); check(!stars && shows("Calling the police"), "that takes a while"); run(400); check(stars == 2 && shows("CLOTHES"), "then the stars come, with your clothes"); check(count('R') < 200, "the stars are light to draw");
+        canSee = true; stars = 2; run(3); check(!stars && shows("Calling the police"), "a witness starts a call"); run(200); check(!stars && shows("Calling the police") && blipsMade.size() == 1, "that takes a while, and they're on your map");
+        { static Vec3 centre; static int sent; sent = 0; fakes[id::SET_PLAYER_WANTED_CENTRE_POSITION] = [] { centre = vec(f(1), f(2), f(3)); ++sent; };
+          run(700); check(!stars, "15 seconds isn't enough"); const float had_ = myX; myX = 40; run(400); check(stars == 2 && shows("CLOTHES") && blipsMade.empty(), "20 seconds is: the stars come, with your clothes");
+          check(sent && std::abs(centre.x - 10) < 1 && policeSearching(), "but the police go where it happened, not where you are"); check(lastToast.find("don't know where you are") != std::string::npos, "and it says so"); myX = had_;
+          // a dead officer
+          stars = 0; canSee = false; run(5); run(20000); static int killer; killer = 1; corpse = true; cop = 105; fakes[id::GET_PED_SOURCE_OF_DEATH] = [] { ret(killer); }; sent = 0; myX = 60; run(70);
+          check(stars == 3 && policeSearching() && sent && std::abs(centre.x - 60) > 20 && lastToast.find("Officer down") != std::string::npos, "killing a cop is three stars, and they search where it happened");
+          std::set<std::string> colours; for (int i = 0; i < 60; ++i) { run(1); for (const auto &l : lastDrawn) if (l[0] == 'R') colours.insert(l.substr(l.size() - std::min<size_t>(l.size(), 16))); } check(!std::any_of(colours.begin(), colours.end(), [](const std::string &c) { return c.find("230\t45\t55") != std::string::npos; }), "the stars flash, none are solid red");
+          corpse = false; canSee = true; cop = 104; run(40); check(!policeSearching(), "until a cop sees you"); sent = 0; run(60); check(!sent, "then the game takes over");
+          stars = 0; canSee = false; cop = 0; run(20000); killer = 106; corpse = true; cop = 105; run(100); check(!stars, "someone else's kill isn't yours"); corpse = false; cop = 0; myX = had_;
+          canSee = true; stars = 2; run(1500); }
+        check(stars == 2 && shows("CLOTHES"), "wanted again"); check(count('R') < 200, "the stars are light to draw");
         cop = 104; run(400); check(shows("FACE"), "a cop who sees you learns your face"); stars = 0; canSee = false; run(60); check(shows("CLOTHES") && !stars, "they still know you after you get away"); canSee = true; run(200); check(stars == 2, "and recognize you");
         stars = 0; canSee = false; run(40); outfit = 9; helmet = true; canSee = true; run(300); check(!stars && !shows("CLOTHES"), "new clothes and a hidden face lose them"); helmet = false;
         cop = 0; stars = 4; run(5); check(stars == 4, "an alarm needs no witness"); stars = 5; cop = 104; run(4200); check(lastToast.find("Six stars") != std::string::npos, "a minute at five makes six"); dead = true; run(5); dead = false; stars = 0; run(40); check(!shows("CLOTHES"), "dying clears it");
@@ -416,7 +428,7 @@ int main(int argc, char **argv) {
         aimed = 0; inHand = FIST_; myX = 28.2f; myY = -1339.1f; run(30); check(shows("Crack the safe"), "the safe is out back"); cash_ = 1000; tap('E'); check(shows("Number 1 of 3"), "three numbers");
         for (int n = 0; n < 3; ++n) { bool got = false; for (int i = 0; i < 900 && shows(("Number " + std::to_string(n + 1)).c_str()); ++i) { if (!got) stickX = 0.06f; run(1); got = got || std::any_of(lastDrawn.begin(), lastDrawn.end(), [](const std::string &l) { return l[0] == 'R' && l.find("\t0.015000\t") != std::string::npos && l.find("\t255\t92\t158\t") != std::string::npos; }); if (got) stickX = 0; } }
         check(cash_ >= 1625 && cash_ <= 2875, "a quiet safe pays a bonus"); run(40); check(!shows("Crack the safe"), "and stays empty for a while");
-        myX = 300; run(40); myX = 26; myY = -1345.6f; run(40); inHand = PISTOL; aimed = 110; stars = 0; run(620); check(stars == 2 && lastToast.find("panic button") != std::string::npos, "saying nothing gets you the police"); stars = 0; aimed = 0; run(5); stars = 1; canSee = true; run(5); check(stars == 1, "the store's own stars aren't taken away"); stars = 0; canSee = false; clerk_ = 0; inHand = FIST_; myX = 10; myY = 20; myZ = 30; run(40);
+        myX = 300; run(40); myX = 26; myY = -1345.6f; run(40); inHand = PISTOL; aimed = 110; stars = 0; run(620); check(stars == 2 && std::any_of(toastLog().begin(), toastLog().end(), [](const std::string &l) { return l.find("panic button") != std::string::npos; }), "saying nothing gets you the police"); stars = 0; aimed = 0; run(5); stars = 1; canSee = true; run(5); check(stars == 1, "the store's own stars aren't taken away"); stars = 0; canSee = false; clerk_ = 0; inHand = FIST_; myX = 10; myY = 20; myZ = 30; run(40);
         padMode = true; inCar = 200; run(3); padControls[37] = true; run(5); check(!shows("VEHICLE"), "controller: LB still aims in a car"); padControls[37] = false; padControls[85] = true; stickY = -1; run(3); stickY = 0; run(3); check(shows("VEHICLE"), "D-pad left and stick up opens it"); padControls[85] = false; run(3); padMode = false; inCar = 0;
         wheel_(0, 0); mode_(); check(true, "off while the wheel is open"); drop(); run(5); check(blur == 0 && taken.empty() && !blocked.count(37), "off puts everything back"); run(5);
         mode_(); tap(VK_F5); enter(mainPage(), "Turn everything off"); while (menuOpen()) tap(VK_BACK); check(ini["Six"] == "0" && ini["SixWheel"] != "0", "Turn everything off turns it off, and it still works next time"); mode_(); wheel_(0, 0); check(shows("WEAPONS"), "it does"); drop(); mode_();

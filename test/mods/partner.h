@@ -37,7 +37,7 @@
           check(ini["ModPartnerMemory"] == "1", "they remember the job"); }
         { wanted = 2; run(60); wanted = 0; lastToast.clear(); run(60); check(ini["ModPartnerMemory"] == "2", "escaping the police is remembered"); }
         tap(VK_F5); into("Partner"); enter(q, "Trust"); run(5); check(shows("Daily cut") && shows("of 100"), "trust page shows levels");
-        tap(VK_BACK); go_("Send them home"); close();
+        tap(VK_BACK); go_("Send them home"); close(); run(1700);      // a witness from before is off the map by then
         check(entities.empty() && blipsMade.empty(), "home again");
         frameMs = 1000; lastToast.clear();
         for (int i = 0; i < 900 && blipsMade.empty(); ++i) run(1);

@@ -299,6 +299,7 @@ constexpr unsigned long long SET_BLIP_ALPHA = 0x45FF974EEE1C8734;
 constexpr unsigned long long SET_BLIP_AS_SHORT_RANGE = 0xBE8BE4FE60E27B72;
 constexpr unsigned long long SET_BLIP_COLOUR = 0x03D7FB09E75D6B7E;
 constexpr unsigned long long SET_BLIP_COORDS = 0xAE2AF67E9D9AF65D;
+constexpr unsigned long long SET_BLIP_FLASHES = 0xB14552383D39CE3E;
 constexpr unsigned long long SET_BLIP_ROUTE = 0x4F7D8A9BFB0B43E9;
 constexpr unsigned long long SET_BLIP_ROUTE_COLOUR = 0x837155CD2F63DA09;
 constexpr unsigned long long SET_BLIP_SPRITE = 0xDF735600A4696DAF;
@@ -819,6 +820,7 @@ inline void SET_BLIP_ALPHA(int a0, int a1) { return call<void>(id::SET_BLIP_ALPH
 inline void SET_BLIP_AS_SHORT_RANGE(int a0, bool a1) { return call<void>(id::SET_BLIP_AS_SHORT_RANGE, a0, a1); }
 inline void SET_BLIP_COLOUR(int a0, int a1) { return call<void>(id::SET_BLIP_COLOUR, a0, a1); }
 inline void SET_BLIP_COORDS(int a0, float a1, float a2, float a3) { return call<void>(id::SET_BLIP_COORDS, a0, a1, a2, a3); }
+inline void SET_BLIP_FLASHES(int a0, bool a1) { return call<void>(id::SET_BLIP_FLASHES, a0, a1); }
 inline void SET_BLIP_ROUTE(int a0, bool a1) { return call<void>(id::SET_BLIP_ROUTE, a0, a1); }
 inline void SET_BLIP_ROUTE_COLOUR(int a0, int a1) { return call<void>(id::SET_BLIP_ROUTE_COLOUR, a0, a1); }
 inline void SET_BLIP_SPRITE(int a0, int a1) { return call<void>(id::SET_BLIP_SPRITE, a0, a1); }

@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <map>
+#include <set>
 #include <string_view>
 
 static bool six, wheelOn = true, peopleOn = true, policeOn = true, fuelOn = true, carsOn = true, storesOn = true;
@@ -534,7 +535,8 @@ static std::map<int, Met> met;                 // people we've taken over from t
 enum Holding { Nobody, Shield, Shoulder };
 static int heldPed; static Holding holding_;
 static constexpr const char *HOSTAGE = "anim@gangops@hostage@", *CARRY = "missfinale_c2mcs_1", *CUFFED = "mp_arresting";
-static struct { int ped = 0, stars = 0; unsigned long long calls = 0; } witness;
+static struct { int ped = 0, stars = 0; unsigned long long calls = 0; Vec3 at; } witness;      // at: where they saw you do it
+static constexpr int CALL_MS = 20000;          // how long a witness has to live before the police know
 
 static Met &meet(int ped, int ms) {
     Met &m = met[ped];
@@ -708,12 +710,12 @@ static void keepPeople() {
         const bool gone = !g::DOES_ENTITY_EXIST(ped) || g::IS_PED_DEAD_OR_DYING(ped, true);
         if (ped == heldPed && gone) letGo();
         const float d = gone ? 0 : distanceTo(ped);
-        if (gone || (ped != heldPed && ped != talking && (t > std::max(m.until, m.keep) || d > (t < m.keep ? 150 : 70)))) { forget(ped, !gone && (m.tied || ped == witness.ped)); it = met.erase(it); continue; }
+        if (gone || (ped != heldPed && ped != talking && ped != witness.ped && (t > std::max(m.until, m.keep) || d > (t < m.keep ? 150 : 70)))) { forget(ped, !gone && (m.tied || ped == witness.ped)); it = met.erase(it); continue; }
         if (m.answer && t >= m.at) { say(ped, m.answer, m.backup); gesture(ped, m.move); m.answer = nullptr; }
         if (m.callAt && t >= m.callAt && ped != heldPed) {      // they got away, and now they phone it in
             m.callAt = 0;
             if (policeOn && !witness.ped && !g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID())) {
-                witness = {ped, 1, t + 8000}; m.until = t + 20000;
+                witness = {ped, 1, t + CALL_MS, myPlace()}; m.until = t + CALL_MS + 5000;
                 g::CLEAR_PED_TASKS(ped); g::TASK_START_SCENARIO_IN_PLACE(ped, "WORLD_HUMAN_STAND_MOBILE", 0, true); say(ped, "PHONE_CALL_COPS", "GENERIC_SHOCKED_HIGH");
                 toast("They're calling the police.");
             }
@@ -800,24 +802,56 @@ static unsigned looks(int d) {                 // how that detail looks right no
     return h | 1;
 }
 static bool matches(int d) { return file[d].known && file[d].as == looks(d); }
-static void sixCloseFile() { for (auto &f : file) f = {}; fileUntil = 0; worst = 0; sixth = false; spottedSince = 0; }
+// The police know where it happened, not where you are: they go there and look until one of them sees you.
+static struct { Vec3 at; unsigned long long until = 0; bool officer = false, told = true; } hunt;
+bool policeSearching() { return hunt.until > nowMs(); }
+static void lookFor(Vec3 at, bool officer = false) { hunt = {at, nowMs() + 60000, officer, false}; }
+static bool sees(int ped) { return g::HAS_ENTITY_CLEAR_LOS_TO_ENTITY(ped, me(), 17); }
+static bool copSees(float reach) { int n = 0; for (int ped : closestPeds(reach)) if (isCop(ped) && ++n <= 6 && sees(ped)) return true; return false; }
+static int copKilled() {                       // a dead officer who's your doing, once each
+    static std::set<int> counted;
+    if (counted.size() > 60) counted.clear();
+    static int all[256]; const int n = worldGetAllPeds(all, 256);
+    for (int i = 0; i < n; ++i) {
+        const int ped = all[i];
+        if (counted.count(ped) || !isCop(ped) || !g::IS_PED_DEAD_OR_DYING(ped, true)) continue;
+        counted.insert(ped);
+        if (const int by = g::GET_PED_SOURCE_OF_DEATH(ped); by == me() || (by && by == myCar())) return ped;
+    }
+    return 0;
+}
+static void showWitness() {                    // flashing on the map for as long as they're on the phone
+    static Stuff pin; static int on = 0;
+    if (on == witness.ped) return;
+    pin.clear(); on = witness.ped;
+    if (!on) return;
+    if (const int b = pin.blipOn(on, 1, 1, "Witness")) g::SET_BLIP_FLASHES(b, true);
+}
+static void sixCloseFile() { hunt.until = 0; for (auto &f : file) f = {}; fileUntil = 0; worst = 0; sixth = false; spottedSince = 0; }
 unsigned long long calmedAt; bool crouchOn = true;
 void sixCalm() { calmedAt = nowMs(); g::CLEAR_PLAYER_WANTED_LEVEL(g::PLAYER_ID()); starsWere = 0; sixCloseFile(); }
 static void setStars(int n) { g::SET_PLAYER_WANTED_LEVEL(g::PLAYER_ID(), n, false); g::SET_PLAYER_WANTED_LEVEL_NOW(g::PLAYER_ID(), false); starsWere = n; }
-void crime(int stars, bool alarm) {
+void crime(int stars, bool alarm, bool found) {
     if (g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID()) >= stars || (!policeOn && !alarm)) return;
     setStars(stars);
+    if (policeOn && alarm && !found && !copSees(60)) lookFor(myPlace());
     if (policeOn && !alarm) starsWere = 0;     // looks new to policeTick, which goes looking for a witness
 }
-static bool sees(int ped) { return g::HAS_ENTITY_CLEAR_LOS_TO_ENTITY(ped, me(), 17); }
-static bool copSees(float reach) { int n = 0; for (int ped : closestPeds(reach)) if (isCop(ped) && ++n <= 6 && sees(ped)) return true; return false; }
 
 static void policeTick() {
-    static unsigned long long next = 0;
+    static unsigned long long next = 0, nextBody = 0;
     const int player = g::PLAYER_ID();
     const auto t = nowMs();
     int stars = g::GET_PLAYER_WANTED_LEVEL(player);
     if (g::IS_PLAYER_DEAD(player) || g::IS_PLAYER_BEING_ARRESTED(player, true)) { sixCloseFile(); witness.ped = 0; starsWere = stars; return; }
+    // A dead officer is missed at once: three stars, but nobody saw where you went.
+    if (stars < 3 && (t >= nextBody || stars > starsWere)) {
+        nextBody = t + 1000;
+        if (const int ped = copKilled(); ped && g::GET_MAX_WANTED_LEVEL() >= 3) {
+            witness.ped = 0; setStars(stars = 3);
+            if (!copSees(60)) lookFor(g::GET_ENTITY_COORDS(ped, false), true);
+        }
+    }
     // Small crimes need a witness. Three stars or more at once is an alarm or a restricted place, and those know already.
     if (stars && !starsWere && stars <= 2 && !menuOpen() && !inStore()) {
         if (!copSees(60)) {
@@ -827,9 +861,9 @@ static void policeTick() {
             if (!other) {                      // a shop's own people have an alarm
                 g::CLEAR_PLAYER_WANTED_LEVEL(player);
                 if (who) {
-                    meet(who, 20000); witness = {who, stars, t + 8000};
+                    meet(who, CALL_MS + 5000); witness = {who, stars, t + CALL_MS, myPlace()};
                     g::CLEAR_PED_TASKS(who); g::TASK_START_SCENARIO_IN_PLACE(who, "WORLD_HUMAN_STAND_MOBILE", 0, true); say(who, "PHONE_CALL_COPS", "GENERIC_SHOCKED_HIGH");
-                    toast("Someone saw you and is calling the police.");
+                    toast("Someone saw you and is calling the police. They flash on your map.");
                 } else if (witness.ped) witness.stars = std::max(witness.stars, stars);
                 else { static unsigned long long told = 0; if (t > told) { told = t + 30000; toast("Nobody saw that."); } }
                 stars = 0;
@@ -838,21 +872,28 @@ static void policeTick() {
     }
     if (witness.ped) {
         const int ped = witness.ped;
-        if (!g::DOES_ENTITY_EXIST(ped) || g::IS_PED_DEAD_OR_DYING(ped, true) || g::IS_PED_RAGDOLL(ped) || heldPed == ped || g::IS_PED_FLEEING(ped)) witness.ped = 0;
+        if (!g::DOES_ENTITY_EXIST(ped) || g::IS_PED_DEAD_OR_DYING(ped, true) || heldPed == ped) witness.ped = 0;
         else {
             const Vec3 at = g::GET_ENTITY_COORDS(ped, false);
             g::DRAW_MARKER(0, at.x, at.y, at.z + 1.3f, 0, 0, 0, 0, 0, 0, 0.3f, 0.3f, 0.3f, PINK.r, PINK.g, PINK.b, 220, true, true, 2, false, nullptr, nullptr, false);
             drawText("Calling the police: " + std::to_string((witness.calls > t ? witness.calls - t : 0) / 1000 + 1), 0.5f, 0.86f, 0.42f, 4, 255, 150, 190, 255, 1);
             if (t >= witness.calls) {
-                stars = witness.stars; witness.ped = 0; setStars(stars);
+                stars = witness.stars; witness.ped = 0; g::CLEAR_PED_TASKS(ped); setStars(stars);
+                if (!copSees(60)) lookFor(witness.at);
                 for (int d : {Clothes, Car}) if (looks(d)) file[d] = {true, looks(d)};
             }
         }
     }
+    if (stars > starsWere && !policeSearching() && !copSees(60)) lookFor(myPlace());
     if (t >= next) {
         next = t + 300;
         bool any = false; for (int d = 0; d < DETAILS; ++d) any |= file[d].known;
         seen = (stars || any) && copSees(stars ? 70.0f : 28.0f);
+        if (!stars || seen) hunt.until = 0;
+        if (policeSearching()) {
+            g::SET_PLAYER_WANTED_CENTRE_POSITION(player, hunt.at.x, hunt.at.y, hunt.at.z);
+            if (!hunt.told) { hunt.told = true; toast(hunt.officer ? "Officer down. They're searching for you." : "Police are on the way. They don't know where you are."); }
+        }
         if (stars) {
             worst = std::max(worst, stars); fileUntil = t + 240000; spottedSince = 0;
             if (seen && t >= learnAt) for (int d = 0; d < DETAILS; ++d) if (looks(d) && !matches(d)) { file[d] = {true, looks(d)}; learnAt = t + 1500; break; }
@@ -952,7 +993,7 @@ static void everythingBack() {
         if (engineOff || (tanks.count(lastCar) && tanks[lastCar] <= 0)) g::SET_VEHICLE_ENGINE_ON(lastCar, true, true, false);
     }
     blinking = lights = 0; engineOff = false;
-    met.clear(); witness.ped = 0; sixCloseFile(); starsWere = g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID());
+    met.clear(); witness.ped = 0; showWitness(); sixCloseFile(); starsWere = g::GET_PLAYER_WANTED_LEVEL(g::PLAYER_ID());
 }
 static bool running;
 bool sixIsOn() { return running; }
@@ -978,6 +1019,7 @@ void sixTick() {
     if (carsOn) breakInTick(g::GET_FRAME_TIME()); else breakInStop();
     if (storesOn) storeTick(g::GET_FRAME_TIME()); else storeStop();
     if (policeOn) policeTick();
+    showWitness();
     if (crouchOn) crouchTick(); else stand();
     if (fuelOn) fuelTick(g::GET_FRAME_TIME());
 }

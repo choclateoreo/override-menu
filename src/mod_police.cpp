@@ -171,7 +171,7 @@ static void offers() {
         if (cashNow() < b.price) return toast("You can't afford it.");
         argued = -1; pay(-b.price); wait();
         if (dice(10) < b.chance) return letOff("The officer takes the money and walks.");
-        crime(2, true); toast("The officer keeps the money and calls it in.");
+        crime(2, true, true); toast("The officer keeps the money and calls it in.");
     }
 }
 // At 1 or 2 stars an officer who finds you unarmed shouts first, and takes you in if you stay put.
@@ -188,7 +188,7 @@ static void walkAway() {
     ticket = Leaving; ticketUntil = playMs() + 10000;
     if (officer && g::DOES_ENTITY_EXIST(officer) && patrolCar) g::TASK_ENTER_VEHICLE(officer, patrolCar, -1, -1, 1.0f, 1, nullptr);
 }
-static void fled(int level, const char *why) { endStop(); ticketNext = playMs() + 60000; crime(level, true); toast(why); }
+static void fled(int level, const char *why) { endStop(); ticketNext = playMs() + 60000; crime(level, true, true); toast(why); }
 static void pullOver(int car, bool wrongWay, float speed) {
     const int was = gen;
     ticket = Pull; argued = 0; ticketUntil = playMs() + 25000;
@@ -274,7 +274,7 @@ static void roadblock(int car) {
 }
 static void blockTick(int car) {
     if (block_.things.empty()) {
-        if (roadblocks && car && stars >= 3 && playMs() >= blockNext) { blockNext = playMs() + 5000; roadblock(car); }
+        if (roadblocks && car && stars >= 3 && !policeSearching() && playMs() >= blockNext) { blockNext = playMs() + 5000; roadblock(car); }
         return;
     }
     const Vec3 mine = myPlace(), ahead = g::GET_ENTITY_FORWARD_VECTOR(car ? car : me());
@@ -307,7 +307,7 @@ static void searchTick(int car) {
     const float spot = 3 + 14 * (1 - (hide ? hidden : 0));       // the better you hide, the closer they have to come
     for (int ped : party.things)
         if (alive(ped) && distanceTo(ped) < spot && g::HAS_ENTITY_CLEAR_LOS_TO_ENTITY(ped, me(), 17)) {
-            endSearch(); crime(searchStars, true); return chief("There they are. All units, move.");
+            endSearch(); crime(searchStars, true, true); return chief("There they are. All units, move.");
         }
 }
 static void startSearch() {
@@ -336,7 +336,7 @@ static float cover(int car) {
 }
 static void airTick() {
     if (air.things.empty()) {
-        if (!heli || stars < 3 || playMs() < heliNext || !night()) return;
+        if (!heli || stars < 3 || policeSearching() || playMs() < heliNext || !night()) return;
         heliNext = playMs() + 30000;
         const Vec3 m = myPlace();
         const int was = gen;
@@ -400,7 +400,7 @@ static void look(int car) {
     if (graceUntil && cop == 0) cop = copWithin(35);
     for (int i = static_cast<int>(dogs.things.size()) - 1; i >= 0; --i)
         if (const int d = dogs.things[i]; !alive(d) || distanceTo(d) > 150) dogs.drop(d);
-    if (hounds && stars >= 3 && !car && dogs.things.empty() && t >= dogNext) {
+    if (hounds && stars >= 3 && !policeSearching() && !car && dogs.things.empty() && t >= dogNext) {
         dogNext = t + 60000;
         const int was = gen;
         for (int i = 0; i < 2; ++i) {

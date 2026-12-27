@@ -27,8 +27,9 @@
         check(entities.empty() && !posed, "off during the ride leaves nothing");
         home(); enter(enter(mainPage(), "GTA 6 mode"), "GTA 6 mode"); while (menuOpen()) tap(VK_BACK); stars = 0; run(30);
 
-        cop = 0; myX = 10; myY = 20; myZ = 30; inCar = 0; hourNow = 23; crime(3, true); run(100); check(entities.size() == 2, "a helicopter at night");
-        stars = 0; run(30); check(entities.size() == 3, "heli gone, searchers out with torches"); run(6000); hourNow = 12;
+        const auto spotted = [] { const bool could = canSee; const float at_ = myX; myX = 10; cop = 104; canSee = true; run(40); check(!policeSearching(), "a cop sees you"); cop = 0; canSee = could; myX = at_; };
+        cop = 0; myX = 10; myY = 20; myZ = 30; inCar = 0; hourNow = 23; crime(3, true); run(100); check(entities.empty(), "no helicopter while they don't know where you are"); spotted(); run(100); check(entities.size() == 2, "a helicopter at night");
+        canSee = false; stars = 0; for (int i = 0; i < 60 && entities.size() != 3; ++i) run(1); check(entities.size() == 3, "heli gone, searchers out with torches"); canSee = true; run(6000); hourNow = 12;
         fakes[id::GET_IS_VEHICLE_ENGINE_RUNNING] = [] { ret(0); }; inCar = 200; carSpeed = 0; crime(2, true); run(30); check(shows("Hidden"), "hiding in a parked car"); run(1100); check(stars == 2, "two stars take longer"); run(1000);
         check(stars == 0 && entities.empty(), "stay hidden and they give up"); inCar = 0; carSpeed = 10; stars = 0; run(30);
 
@@ -36,11 +37,11 @@
         check(entities.size() == 3 && !blipsMade.empty(), "a search party and a last seen area");
         run(6000); check(entities.empty() && blipsMade.empty(), "the search party gives up");
 
-        flip("Roadblocks"); flip("Spike strips"); inCar = 200; carsMade = 0; crime(4, true); run(400);
+        flip("Roadblocks"); flip("Spike strips"); inCar = 200; myX = 10; carsMade = 0; crime(4, true); spotted(); run(400);
         check(carsMade == 2 && entities.size() == 6, "a roadblock with spikes, one at a time");
         stars = 0; inCar = 0; run(60); check(entities.size() <= 3, "block removed with the stars");
 
-        myX = 10; myY = 20; myZ = 30; flip("Police dogs"); crime(3, true); run(100); check(!entities.empty(), "dogs at 3 stars");
+        myX = 10; myY = 20; myZ = 30; flip("Police dogs"); crime(3, true); spotted(); run(100); check(!entities.empty(), "dogs at 3 stars");
         missionOn = true; run(5); check(entities.empty() && blipsMade.empty(), "a mission clears it"); missionOn = false;
         run(100); dead = true; run(5); check(entities.empty() && blipsMade.empty(), "death clears it"); dead = false; stars = 0; run(100);
 
