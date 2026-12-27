@@ -107,6 +107,7 @@ Page &worldPage() {
             action("Next song", "Skips to the next track.", [] { g::SKIP_RADIO_FORWARD(); }),
             toggle("Hide the HUD", "Clean screen for videos. The menu still shows.", &hideHud), toggle("Big map", "Makes the corner map larger.", &bigMap),
         };
+        fireItems(p);
         modLinks(p, In::World);
     }
     p.open = [](Page &) { hour = g::GET_CLOCK_HOURS(); };

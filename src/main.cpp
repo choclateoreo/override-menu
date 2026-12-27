@@ -28,24 +28,24 @@ void settingsSave() {
     for (const auto &[key, value] : numbers) settingWrite(key.c_str(), std::to_string(*value));
 }
 
-// Finds any row on any page.
-static void gather(Page &from, const std::string &want, std::vector<Item> &out, std::set<Page *> &seen) {
-    if (from.typing || !seen.insert(&from).second) return;
+static bool rows(Page &from, std::set<Page *> &seen, const std::function<bool(Page &, const Item &)> &hit) {
+    if (from.typing || &from == &keysPage() || !seen.insert(&from).second) return false;
     if (from.items.empty() && from.open) from.open(from);
-    for (const Item &i : from.items) {
-        std::string low = i.label;
-        for (char &c : low) if (c >= 'A' && c <= 'Z') c += 32;
-        if (low.find(want) != std::string::npos && out.size() < 60) out.push_back(i);
-        if (i.kind == Item::Link) gather(*i.link, want, out, seen);
-    }
+    for (const Item &i : from.items) if (hit(from, i) || (i.kind == Item::Link && rows(*i.link, seen, hit))) return true;
+    return false;
 }
+void eachRow(const std::function<bool(Page &, const Item &)> &hit) { std::set<Page *> seen; rows(mainPage(), seen, hit); }
 static Page &everythingPage() {
     static Page p;
     p.typing = true; p.empty = "Type anything, like ramp or zombie";
     p.open = [](Page &page) {
         std::vector<Item> found;
-        std::set<Page *> seen;
-        if (!page.text.empty()) gather(mainPage(), page.text, found, seen);
+        if (!page.text.empty()) eachRow([&](Page &, const Item &i) {
+            std::string low = i.label;
+            for (char &c : low) if (c >= 'A' && c <= 'Z') c += 32;
+            if (low.find(page.text) != std::string::npos) found.push_back(i);
+            return found.size() >= 60;
+        });
         page.items = std::move(found);
     };
     return p;
@@ -71,6 +71,7 @@ Page &mainPage() {
             link("Jobs and games", "Races, heists, police work, businesses, zombies.", &funPage()),
             link("Build", "Ramps, loops and giant balls.", &buildPage()),
             link("Search everything", "Find any feature or car by name. Needs a keyboard.", &everythingPage()),
+            link("Your keys", "Cheats you saved to a key.", &keysPage()),
             action(chaosLeft() ? "STOP THE CHAOS" : "CHAOS", chaosLeft() ? "Puts everything back to normal." : "Pure nonsense. You can't die while it runs.", chaosToggle),
             choice("Chaos length", "How long CHAOS runs.", &chaosLength, {"45 seconds", "2 minutes", "5 minutes"}, [] {}),
             action("Turn everything off", "Every cheat off and the world back to normal.", [] {
@@ -89,7 +90,7 @@ Page &mainPage() {
 }
 
 void scriptMain() {
-    playerPage(); carPage(); gunPage(); teleportPage(); worldPage(); peoplePage(); buildPage(); sixPage(); modsLoad();   // loads the saved settings
+    playerPage(); carPage(); gunPage(); teleportPage(); worldPage(); peoplePage(); buildPage(); sixPage(); modsLoad(); keysLoad();   // loads the saved settings
     if (extra) extra->page();
     while (g::IS_SCREEN_FADED_OUT()) scriptWait(100);
     checkForUpdate();

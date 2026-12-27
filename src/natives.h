@@ -81,6 +81,7 @@ constexpr unsigned long long GET_CLOCK_HOURS = 0x25223CA6B4D20B7F;
 constexpr unsigned long long GET_CLOCK_MINUTES = 0x13D2B8ADD79640F2;
 constexpr unsigned long long GET_CLOCK_MONTH = 0xBBC72712E80257A1;
 constexpr unsigned long long GET_CLOCK_YEAR = 0x961777E64BDAF717;
+constexpr unsigned long long GET_CLOSEST_FIRE_POS = 0x352A9F6BCF90081F;
 constexpr unsigned long long GET_CLOSEST_OBJECT_OF_TYPE = 0xE143FA2249364369;
 constexpr unsigned long long GET_CLOSEST_VEHICLE_NODE_WITH_HEADING = 0xFF071FB798B803B0;
 constexpr unsigned long long GET_CONTROL_NORMAL = 0xEC3C9B8D5327B563;
@@ -105,6 +106,8 @@ constexpr unsigned long long GET_ENTITY_SPEED_VECTOR = 0x9A8D700A51CB7B0D;
 constexpr unsigned long long GET_ENTITY_SUBMERGED_LEVEL = 0xE81AFC1BC4CC41CE;
 constexpr unsigned long long GET_ENTITY_VELOCITY = 0x4805D2B1D8CF94A9;
 constexpr unsigned long long GET_FILENAME_FOR_AUDIO_CONVERSATION = 0x7B5280EBA9840C72;
+constexpr unsigned long long GET_FINAL_RENDERED_CAM_COORD = 0xA200EB1EE790F448;
+constexpr unsigned long long GET_FINAL_RENDERED_CAM_FOV = 0x80EC114669DAEFF4;
 constexpr unsigned long long GET_FIRST_BLIP_INFO_ID = 0x1BEDE233E6CD2A1F;
 constexpr unsigned long long GET_FOLLOW_PED_CAM_VIEW_MODE = 0x8D4D46230B2C353A;
 constexpr unsigned long long GET_FRAME_TIME = 0x15C40837039FFAF7;
@@ -120,6 +123,7 @@ constexpr unsigned long long GET_MISSION_FLAG = 0xA33CDCCDA663159E;
 constexpr unsigned long long GET_MODEL_DIMENSIONS = 0x03E8D3D5F549087A;
 constexpr unsigned long long GET_NAME_OF_ZONE = 0xCD90657D4C30E1CA;
 constexpr unsigned long long GET_NTH_CLOSEST_VEHICLE_NODE_WITH_HEADING = 0x80CA6A8B6C094CC4;
+constexpr unsigned long long GET_NUMBER_OF_FIRES_IN_RANGE = 0x50CAD495A460B305;
 constexpr unsigned long long GET_NUMBER_OF_PED_DRAWABLE_VARIATIONS = 0x27561561732A7842;
 constexpr unsigned long long GET_NUMBER_OF_PED_PROP_DRAWABLE_VARIATIONS = 0x5FAF9754E789FB47;
 constexpr unsigned long long GET_NUMBER_OF_PED_TEXTURE_VARIATIONS = 0x8F7156A3142A6BAD;
@@ -221,7 +225,6 @@ constexpr unsigned long long IS_PED_IN_ANY_HELI = 0x298B91AE825E5705;
 constexpr unsigned long long IS_PED_IN_ANY_PLANE = 0x5FFF4CFC74D8FB80;
 constexpr unsigned long long IS_PED_IN_ANY_VEHICLE = 0x997ABD671D25CA0B;
 constexpr unsigned long long IS_PED_IN_COMBAT = 0x4859F1FC66A6278E;
-constexpr unsigned long long IS_PED_IN_GROUP = 0x5891CAC5D4ACFF74;
 constexpr unsigned long long IS_PED_IN_MELEE_COMBAT = 0x4E209B2C1EAD5159;
 constexpr unsigned long long IS_PED_IN_VEHICLE = 0xA3EE4A07279BB9DB;
 constexpr unsigned long long IS_PED_JUMPING = 0xCEDABC5900A0BF97;
@@ -598,6 +601,7 @@ inline int GET_CLOCK_HOURS() { return call<int>(id::GET_CLOCK_HOURS); }
 inline int GET_CLOCK_MINUTES() { return call<int>(id::GET_CLOCK_MINUTES); }
 inline int GET_CLOCK_MONTH() { return call<int>(id::GET_CLOCK_MONTH); }
 inline int GET_CLOCK_YEAR() { return call<int>(id::GET_CLOCK_YEAR); }
+inline bool GET_CLOSEST_FIRE_POS(Vec3* a0, float a1, float a2, float a3) { return call<bool>(id::GET_CLOSEST_FIRE_POS, a0, a1, a2, a3); }
 inline int GET_CLOSEST_OBJECT_OF_TYPE(float a0, float a1, float a2, float a3, unsigned a4, bool a5, bool a6, bool a7) { return call<int>(id::GET_CLOSEST_OBJECT_OF_TYPE, a0, a1, a2, a3, a4, a5, a6, a7); }
 inline bool GET_CLOSEST_VEHICLE_NODE_WITH_HEADING(float a0, float a1, float a2, Vec3* a3, float* a4, int a5, float a6, float a7) { return call<bool>(id::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING, a0, a1, a2, a3, a4, a5, a6, a7); }
 inline float GET_CONTROL_NORMAL(int a0, int a1) { return call<float>(id::GET_CONTROL_NORMAL, a0, a1); }
@@ -622,6 +626,8 @@ inline Vec3 GET_ENTITY_SPEED_VECTOR(int a0, bool a1) { return call<Vec3>(id::GET
 inline float GET_ENTITY_SUBMERGED_LEVEL(int a0) { return call<float>(id::GET_ENTITY_SUBMERGED_LEVEL, a0); }
 inline Vec3 GET_ENTITY_VELOCITY(int a0) { return call<Vec3>(id::GET_ENTITY_VELOCITY, a0); }
 inline const char* GET_FILENAME_FOR_AUDIO_CONVERSATION(const char* a0) { return call<const char*>(id::GET_FILENAME_FOR_AUDIO_CONVERSATION, a0); }
+inline Vec3 GET_FINAL_RENDERED_CAM_COORD() { return call<Vec3>(id::GET_FINAL_RENDERED_CAM_COORD); }
+inline float GET_FINAL_RENDERED_CAM_FOV() { return call<float>(id::GET_FINAL_RENDERED_CAM_FOV); }
 inline int GET_FIRST_BLIP_INFO_ID(int a0) { return call<int>(id::GET_FIRST_BLIP_INFO_ID, a0); }
 inline int GET_FOLLOW_PED_CAM_VIEW_MODE() { return call<int>(id::GET_FOLLOW_PED_CAM_VIEW_MODE); }
 inline float GET_FRAME_TIME() { return call<float>(id::GET_FRAME_TIME); }
@@ -637,6 +643,7 @@ inline bool GET_MISSION_FLAG() { return call<bool>(id::GET_MISSION_FLAG); }
 inline void GET_MODEL_DIMENSIONS(unsigned a0, Vec3* a1, Vec3* a2) { return call<void>(id::GET_MODEL_DIMENSIONS, a0, a1, a2); }
 inline const char* GET_NAME_OF_ZONE(float a0, float a1, float a2) { return call<const char*>(id::GET_NAME_OF_ZONE, a0, a1, a2); }
 inline bool GET_NTH_CLOSEST_VEHICLE_NODE_WITH_HEADING(float a0, float a1, float a2, int a3, Vec3* a4, float* a5, int* a6, int a7, float a8, float a9) { return call<bool>(id::GET_NTH_CLOSEST_VEHICLE_NODE_WITH_HEADING, a0, a1, a2, a3, a4, a5, a6, a7, a8, a9); }
+inline int GET_NUMBER_OF_FIRES_IN_RANGE(float a0, float a1, float a2, float a3) { return call<int>(id::GET_NUMBER_OF_FIRES_IN_RANGE, a0, a1, a2, a3); }
 inline int GET_NUMBER_OF_PED_DRAWABLE_VARIATIONS(int a0, int a1) { return call<int>(id::GET_NUMBER_OF_PED_DRAWABLE_VARIATIONS, a0, a1); }
 inline int GET_NUMBER_OF_PED_PROP_DRAWABLE_VARIATIONS(int a0, int a1) { return call<int>(id::GET_NUMBER_OF_PED_PROP_DRAWABLE_VARIATIONS, a0, a1); }
 inline int GET_NUMBER_OF_PED_TEXTURE_VARIATIONS(int a0, int a1, int a2) { return call<int>(id::GET_NUMBER_OF_PED_TEXTURE_VARIATIONS, a0, a1, a2); }
@@ -738,7 +745,6 @@ inline bool IS_PED_IN_ANY_HELI(int a0) { return call<bool>(id::IS_PED_IN_ANY_HEL
 inline bool IS_PED_IN_ANY_PLANE(int a0) { return call<bool>(id::IS_PED_IN_ANY_PLANE, a0); }
 inline bool IS_PED_IN_ANY_VEHICLE(int a0, bool a1) { return call<bool>(id::IS_PED_IN_ANY_VEHICLE, a0, a1); }
 inline bool IS_PED_IN_COMBAT(int a0, int a1) { return call<bool>(id::IS_PED_IN_COMBAT, a0, a1); }
-inline bool IS_PED_IN_GROUP(int a0) { return call<bool>(id::IS_PED_IN_GROUP, a0); }
 inline bool IS_PED_IN_MELEE_COMBAT(int a0) { return call<bool>(id::IS_PED_IN_MELEE_COMBAT, a0); }
 inline bool IS_PED_IN_VEHICLE(int a0, int a1, bool a2) { return call<bool>(id::IS_PED_IN_VEHICLE, a0, a1, a2); }
 inline bool IS_PED_JUMPING(int a0) { return call<bool>(id::IS_PED_JUMPING, a0); }

@@ -35,5 +35,6 @@ void menuInput();
 void menuDraw();
 bool menuOpen();
 void menuShow(Page &page);                      // opens straight to this page
+void menuPress(Page &page, int row);            // what choosing that row does, from anywhere
 bool menuTyping();                             // letters are going into the search box
 void drawText(const std::string &text, float x, float y, float scale, int font, int r, int g, int b, int a, int align = 0);

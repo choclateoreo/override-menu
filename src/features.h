@@ -1,15 +1,15 @@
 #pragma once
 #include "hook.h"
 #include "menu.h"
-constexpr const char *VERSION = "2.3.0";       // the same as in switch/Switch.cs
+constexpr const char *VERSION = "2.4.0";       // the same as in switch/Switch.cs
 double exactMs();                              // for timing the menu itself
 void checkForUpdate();                         // gets a newer version ready while you play
 std::string updateReady();                     // its number, or empty
 Page &mainPage();
 Page &playerPage(); Page &carPage(); Page &gunPage(); Page &teleportPage(); Page &worldPage();
 Page &peoplePage(); Page &buildPage(); Page &sixPage(); Page &movesPage(); Page &becomePage();
-void bodyItems(Page &player); void garageItems(Page &cars); void crashItems(Page &cars); void lifeItems(Page &people);   // add their rows to those pages
-void playerTick(); void carTick(); void gunTick(); void worldTick(); void chaosTick(); void peopleTick(); void bodyTick(); void garageTick(); void crashTick(); void lifeTick(); void sixTick();
+void bodyItems(Page &player); void garageItems(Page &cars); void crashItems(Page &cars); void lifeItems(Page &people); void fireItems(Page &world);   // add their rows to those pages
+void playerTick(); void carTick(); void gunTick(); void worldTick(); void chaosTick(); void peopleTick(); void bodyTick(); void garageTick(); void crashTick(); void lifeTick(); void sixTick(); void firesTick();
 
 void chaosToggle(); void chaosStop();
 int chaosLeft();                               // seconds left, 0 when off
@@ -22,6 +22,14 @@ void settingsSave();
 void session(bool *on);                        // not saved, but "Turn everything off" clears it
 void whenOff(std::function<void()> undo);      // runs on "Turn everything off"
 void runWhenOff();
+
+// Cheats saved to a key (keys.cpp).
+void eachRow(const std::function<bool(Page &, const Item &)> &hit);      // every row of every page, until hit says true
+Page &keysPage();
+void keysLoad(); void keysTick(bool quiet);    // quiet: only keep track, don't run anything
+int keyPicked();                               // a key that went down just now, -1 for one the game or the menu needs, 0 for none
+void keySave(int vk, const Page &page, const Item &row); bool keyClear(const Page &page, const Item &row);
+std::string keyOf(const Page &page, const Item &row);         // "F7", or empty
 
 // A build can plug in one more page of its own.
 struct Extra { const char *label, *hint; Page &(*page)(); void (*tick)(); };

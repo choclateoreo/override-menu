@@ -6,7 +6,7 @@
 #include <map>
 
 static const Mod *const MODS[] = {&socialMod, &streetlifeMod, &wildlifeMod, &dailyMod, &jobsMod, &racesMod, &heistsMod, &copsMod, &empireMod, &gamesMod,
-    &powersMod, &stuntsMod, &gadgetsMod, &stormsMod, &cameraMod, &hudMod, &policeMod, &beachMod, &phoneMod, &drivingMod, &nightMod, &servicesMod, &burgleMod, &looksMod, &aliveMod, &storyMod, &lootMod,
+    &powersMod, &stuntsMod, &gadgetsMod, &stormsMod, &cameraMod, &hudMod, &policeMod, &beachMod, &phoneMod, &drivingMod, &nightMod, &servicesMod, &looksMod, &aliveMod, &storyMod, &lootMod,
     &partnerMod, &movesMod, &chatterMod};                   // last: their small prompts only get a key nobody else wants
 bool posed, phoneOpen, drunk;
 static bool busy, paused; static unsigned long long pausedFor;
@@ -33,7 +33,7 @@ bool mayHappen(int seconds) {
 }
 void sixGroups(Page &page) {
     static const struct { const char *label, *hint; std::vector<const Mod *> mods; } GROUPS[] = {
-        {"People and police", "Partner, talking, filming, police and house break-ins.", {&partnerMod, &chatterMod, &socialMod, &policeMod, &burgleMod}},
+        {"People and police", "Partner, talking, filming and police.", {&partnerMod, &chatterMod, &socialMod, &policeMod}},
         {"Places and things to do", "Street scenes, beaches, nights out and animals.", {&streetlifeMod, &beachMod, &nightMod, &wildlifeMod, &aliveMod, &storyMod}},
         {"You and your day", "How you move, food, sleep, gym and people to call.", {&movesMod, &dailyMod, &looksMod, &lootMod, &servicesMod}},
         {"Screen, phone and driving", "Health bars, your phone and heavier cars.", {&hudMod, &phoneMod, &drivingMod}},

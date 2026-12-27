@@ -1,0 +1,20 @@
+    } else if (mode == "fires") {
+        static bool on; static int flames, lights, alpha; static float fx, fy, point; on = true; fx = 40; fy = 20;
+        const auto near_ = [](float x, float y, float r) { return on && std::hypot(x - fx, y - fy) < r; };
+        static auto close_ = near_;
+        fakes[id::GET_CLOSEST_FIRE_POS] = [] { if (on) *reinterpret_cast<Vec3 *>(args[0]) = vec(fx, fy, 30); ret(on ? 1 : 0); };
+        fakes[id::GET_NUMBER_OF_FIRES_IN_RANGE] = [] { ret(close_(f(0), f(1), f(3)) ? 1 : 0); };
+        fakes[id::GET_FINAL_RENDERED_CAM_COORD] = [] { ret(vec(myX, myY, myZ)); };
+        fakes[id::GET_FINAL_RENDERED_CAM_FOV] = [] { ret(point); };
+        fakes[id::DRAW_MARKER] = [] { if (args[0] == 0) { ++flames; alpha = std::max(alpha, static_cast<int>(args[16])); } };
+        fakes[id::DRAW_LIGHT_WITH_RANGE] = [] { ++lights; };
+        const auto look_ = [] { flames = lights = alpha = 0; run(1); }; point = 50;
+        run(120); look_(); check(!flames, "up close the game's own flames are enough");
+        myX = 130; run(30); look_(); const int some = alpha; check(flames == 4 && some > 0 && some < 190, "further off ours start to show");
+        myX = 160; run(30); look_(); check(alpha == 190 && lights == 1, "and take over");
+        point = 10; look_(); check(!flames, "not through a scope, where the game draws its own"); point = 50;
+        myX = 900; run(30); look_(); check(flames == 4, "still there half a mile off");
+        on = false; run(1800); look_(); check(flames == 4, "even when the game has thrown it away"); run(2400); look_(); check(!flames, "for about a minute");
+        on = true; run(100); look_(); check(flames == 4, "a new one far away"); myX = 200; run(30); on = false; run(250); look_(); check(!flames, "one that burns out near you goes out");
+        myX = 160; on = true; run(100); tap(VK_F5); enter(enter(mainPage(), "World"), "See fires from far away"); while (menuOpen()) tap(VK_BACK); look_(); check(!flames && ini["FarFires"] == "0", "off means off");
+        on = false; tap(VK_F5); enter(enter(mainPage(), "World"), "See fires from far away"); while (menuOpen()) tap(VK_BACK); run(100); const auto idle = cost(300); printf("COST no fires %.1f calls a frame, most %d\n", idle.second, idle.first);

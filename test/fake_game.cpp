@@ -244,7 +244,7 @@ static void to(Page &p, const char *label) { for (int i = 0; i < static_cast<int
 static Page &enter(Page &p, const char *label) { to(p, label); Page *next = p.items[p.sel].link; tap(VK_RETURN); return next ? *next : p; }
 static void pick(Page &p, const char *label, int option) { to(p, label); for (int n = 0; n < 40 && *p.items[p.sel].index != option; ++n) tap(VK_RIGHT); if (p.items[p.sel].applyOnEnter) tap(VK_RETURN); }
 static void home() { while (menuOpen()) tap(VK_BACK); tap(VK_F5); }
-static const Mod *const ALL_MODS[] = {&jobsMod, &racesMod, &heistsMod, &copsMod, &empireMod, &gamesMod, &powersMod, &stuntsMod, &gadgetsMod, &stormsMod, &cameraMod, &socialMod, &wildlifeMod, &streetlifeMod, &partnerMod, &dailyMod, &movesMod, &hudMod, &chatterMod, &policeMod, &beachMod, &phoneMod, &drivingMod, &nightMod, &servicesMod, &burgleMod, &looksMod, &aliveMod, &storyMod, &lootMod};
+static const Mod *const ALL_MODS[] = {&jobsMod, &racesMod, &heistsMod, &copsMod, &empireMod, &gamesMod, &powersMod, &stuntsMod, &gadgetsMod, &stormsMod, &cameraMod, &socialMod, &wildlifeMod, &streetlifeMod, &partnerMod, &dailyMod, &movesMod, &hudMod, &chatterMod, &policeMod, &beachMod, &phoneMod, &drivingMod, &nightMod, &servicesMod, &looksMod, &aliveMod, &storyMod, &lootMod};
 static bool isMod(Page *p) { for (const Mod *m : ALL_MODS) if (&m->page() == p) return true; return false; }
 static Page &into(const char *label) { for (const Mod *m : ALL_MODS) if (!strcmp(m->label, label)) { menuShow(m->page()); run(2); return m->page(); } check(false, label); return mainPage(); }      // straight to a page of one of the extras
 static void crawl(Page &p) {
@@ -268,7 +268,7 @@ int main(int argc, char **argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);
     SetUnhandledExceptionFilter([](EXCEPTION_POINTERS *e) -> LONG { printf("FAIL crashed, code %lx at %llx\n", e->ExceptionRecord->ExceptionCode, reinterpret_cast<unsigned long long>(e->ExceptionRecord->ExceptionAddress) - reinterpret_cast<unsigned long long>(GetModuleHandle(nullptr))); void *up[24]; const int n = CaptureStackBackTrace(0, 24, up, nullptr); for (int i = 0; i < n; ++i) printf("  %llx\n", reinterpret_cast<unsigned long long>(up[i]) - reinterpret_cast<unsigned long long>(GetModuleHandle(nullptr))); ExitProcess(3); });
     if (mode == "six" || mode == "screens") quietBut.clear();
-    for (const char *one : {"daily", "social", "streetlife", "wildlife", "partner", "moves", "hud", "chatter", "police", "beach", "phone", "driving", "night", "services", "burgle", "looks", "alive", "story", "loot"}) if (mode == one) quietBut = one;
+    for (const char *one : {"daily", "social", "streetlife", "wildlife", "partner", "moves", "hud", "chatter", "police", "beach", "phone", "driving", "night", "services", "looks", "alive", "story", "loot"}) if (mode == one) quietBut = one;
     if (mode == "budget" && argc > 2) quietBut = argv[2];       // the cost of one page: budget <name>, or "budget none" for the base
     if (mode == "moves") ini["ModMovesLean"] = ini["ModMovesBreath"] = "1";       // off until you want them
     if (mode == "slow") { modelsNeverLoad = true; ini["GodMode"] = "1"; }

@@ -18,7 +18,7 @@ Windows may say "Windows protected your PC", because the file isn't signed. Clic
 
 ## What's in it
 - **GTA 6 mode:** one switch for a weapon and item wheel, two pistols on you, one long gun on your back and the rest in your trunk, walking up to people to talk, robbing, grabbing and tying people up, witnesses, six stars, police who remember your face, clothes, car and gun, picking locks and hot-wiring, store robberies with a panic button and a safe, crouching, and fuel. A fan-made imitation, not the real thing
-- **More in GTA 6 mode:** a partner who rides, fights and robs with you, people who film you and make you go viral, street scenes that pop up around you, wildlife with hunting and an animal photo list, daily life with food, sleep and a gym, a phone with apps, a new on-screen look, flipping people off and yelling from your car, surrendering and bribing the police, busy beaches, heavier cars, nightlife, house break-ins, and services you can call
+- **More in GTA 6 mode:** a partner who rides, fights and robs with you, people who film you and make you go viral, street scenes that pop up around you, wildlife with hunting and an animal photo list, daily life with food, sleep and a gym, a phone with apps, a new on-screen look, flipping people off and yelling from your car, surrendering and bribing the police, busy beaches, heavier cars, nightlife, and services you can call
 - **New in 2.2:** an original crime story in 8 missions, a bag for things you find and sell at pawn shops, clothes that get dirty and outfits you can save, and a city with rush hours, planes, boats and news. "How much happens" sets how often things start by themselves
 - **Jobs and games:** taxi, pizza, paramedic and courier jobs, street races with bets, bank and truck heists, police work, businesses that earn money, zombie waves, demolition derby and more minigames
 - **Superpowers:** laser eyes, telekinesis, freeze time, mind control, and more
@@ -32,7 +32,8 @@ Windows may say "Windows protected your PC", because the file isn't signed. Clic
 - **Cars:** 900+ cars with the online ones, saved cars, paint, rainbow, plates, boost, flying car, car jump, rockets, autopilot
 - **Weapons:** all of them, gravity gun, and bullets that teleport, delete, launch, or turn into cars and cows
 - **People:** street fights, zombies, gang wars, bodyguards, pets, and making everyone do push-ups
-- **World:** weather, time, meteors, black hole, earthquake, traffic, slow motion, screen filters
+- **World:** weather, time, meteors, black hole, earthquake, traffic, slow motion, screen filters, and fires you can see from far away
+- **Your own keys:** highlight any row, press F6, then the key you want. F7 can be god mode, or a car
 - **Teleport**, your own saved spots, **Build** with ramps and loops, and **Search everything**
 - **CHAOS:** 45 seconds to 5 minutes of nonsense, then everything goes back to normal
 
